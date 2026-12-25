@@ -8,18 +8,19 @@ typedef z72_u32 u32;
 #define CALL Z72_SWITCH_CALL
 enum { AF_MENU_CHOICE_ID=0x2f20, AF_CYCLE_ID=0x37a0, MAX_ROWS=Z72_AF_CHOICES+1 };
 static u32 af_choice_button,cycle_draft;
+static const struct z72_f2_action *editing=&af_action;
 struct af_page {
     u32 header[6],title[24],rows[MAX_ROWS][7],maps[MAX_ROWS];
     u32 events[MAX_ROWS][ROTATION_EVENTS+1][4],callbacks[5];
 };
 static struct af_page af_choice,cycle;
 
-static const unsigned short *cycle_label(u32 language,u32 offset)
+static const unsigned short *shortcut_label(u32 language,u32 offset)
 {
-    static const unsigned short *const labels[][2]={
-        {u"Cycle AF-area mode",u"Done"},
-        {u"循环切换 AF 区域模式",u"完成"},
-        {u"循環切換 AF 區域模式",u"完成"}
+    static const unsigned short *const labels[][3]={
+        {u"Cycle AF-area mode",u"Done",u"AF-area mode + AF-ON"},
+        {u"循环切换 AF 区域模式",u"完成",u"AF 区域模式 + AF-ON"},
+        {u"循環切換 AF 區域模式",u"完成",u"AF 區域模式 + AF-ON"}
     };
     return labels[language][offset];
 }
@@ -28,26 +29,40 @@ static void bind(u32 first,u32 icon)
 {
     (void)icon;
     af_cycle_action.title=first;
+    af_hold_action.title=first+2;
 }
 
-const struct z72_menu_resources af_shortcut_resources={.labels=2,.label=cycle_label,.bind=bind};
+const struct z72_menu_resources af_shortcut_resources={.labels=3,.label=shortcut_label,.bind=bind};
 
 static void af_choice_init(const u32 *page)
 {
-    u32 target=af_shortcut_target(af_choice_button);
+    u32 target=editing->target(af_choice_button);
     u32 id=AF_MENU_CHOICE_ID+(target ? target-1 : 1);
     if (CALL(0x1063bf77u,u32,void)()!=1)
         CALL(0x10638983u,void,const u32 *,u32)(page,id);
     CALL(0x1063ac0du,void,const u32 *,u32,u32)(page,id,1);
 }
 
-static u32 af_menu_open(u32 a,u32 b,u32 c,u32 d)
+static u32 open_choice(const struct z72_f2_action *action)
 {
-    (void)a; (void)b; (void)c; (void)d;
     u32 button=z72_f2_current_button();
     if (button>=Z72_F2_BUTTONS) return 1;
     af_choice_button=button;
+    editing=action;
+    af_choice.title[0]=action->title;
     return z72_setup_menu_open(af_choice.header,af_choice.callbacks);
+}
+
+static u32 af_menu_open(u32 a,u32 b,u32 c,u32 d)
+{
+    (void)a; (void)b; (void)c; (void)d;
+    return open_choice(&af_action);
+}
+
+static u32 hold_open(u32 a,u32 b,u32 c,u32 d)
+{
+    (void)a; (void)b; (void)c; (void)d;
+    return open_choice(&af_hold_action);
 }
 
 static u32 af_choice_pick(u32 a,u32 b,u32 c,u32 d)
@@ -57,7 +72,7 @@ static u32 af_choice_pick(u32 a,u32 b,u32 c,u32 d)
     u32 row=HALF(page+0x16)+HALF(page+0x18);
     u32 target=z72_photo_af_target(row);
     if (!target) return 1;
-    return !z72_f2_assign(&af_action,af_choice_button,target,a,b,c,d);
+    return !z72_f2_assign(editing,af_choice_button,target,a,b,c,d);
 }
 
 static u32 checkmark(u32 target)
@@ -155,6 +170,7 @@ static struct z72_menu_page prepare(struct af_page *view,int multi)
 
 static struct z72_menu_page af_choice_prepare(void) { return prepare(&af_choice,0); }
 static struct z72_menu_page cycle_prepare(void) { return prepare(&cycle,1); }
+static u32 hold_name(u32 target) { (void)target; return af_hold_action.title; }
 static u32 cycle_icon(u32 mask) { (void)mask; return 0xd5u; }
 static u32 cycle_name(u32 mask) { (void)mask; return af_cycle_action.title; }
 
@@ -165,5 +181,10 @@ struct z72_f2_action af_cycle_action={
 
 const struct z72_f2_action af_action={
     .title=0x22a,.prepare_choice=af_choice_prepare,.open=af_menu_open,.target=af_shortcut_target,.save=af_shortcut_save,
-    .icon=z72_photo_af_icon,.name=z72_photo_af_name,.next=&af_cycle_action
+    .icon=z72_photo_af_icon,.name=z72_photo_af_name,.next=&af_hold_action
+};
+
+struct z72_f2_action af_hold_action={
+    .open=hold_open,.target=af_hold_target,.save=af_hold_save,
+    .icon=z72_photo_af_icon,.name=hold_name,.next=&af_cycle_action
 };

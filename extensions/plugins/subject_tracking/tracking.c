@@ -102,21 +102,21 @@ static const struct extension_settings_profile profiles[]={
     {0},
 };
 
-static int leave(void)
+static int leave(int persist)
 {
-    if (!is_selected() && !resume_pending) return 1;
-    if (!remember(0)) return 0;
+    if (!is_selected() && !resume_pending && (!persist || !stored)) return 1;
+    if (persist && !remember(0)) return 0;
     disarm();
     return 1;
 }
 
-static int select_tracking(void)
+static int select_tracking(int persist)
 {
-    if (!available() || !remember(1)) return 0;
+    if (!available() || (persist && !remember(1))) return 0;
     if (!backed()) {
         CALL(0x1063c7e1u,u32,u32,u32)(TRACK_AREA,TRACK_AUTO);
         if (!backed()) {
-            remember(0);
+            if (persist) remember(0);
             disarm();
             return 0;
         }

@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: MIT */
 #include "trap.h"
+#include "../af_area_shortcut/shortcut.h"
 #include "../auto_capture/auto_capture.h"
 #include "../non_cpu_focus/focus_assist.h"
 #include "f2_menu.h"
@@ -16,9 +17,6 @@ static z72_u32 tick(void) { return CALL(0x1062e59du,z72_u32,void)(); }
 enum {
     RELEASE_SUBSCRIBERS=0xb1869908u, RELEASE_NATIVE=0x103ed471u,
     HALF_DOWN=0x1022aa83u, HALF_UP=0x1022a9edu, FULL_DOWN=0x1022aa5du, FULL_UP=0x1022aa25u,
-    /* GPIO callback 1022aaae posts these for AF-ON (input bits 4 and 5): both
-     * broadcast input event 0x22, 1 down and 0 up, unless 0xb23f7ee0 gates it. */
-    AFON_DOWN=0x1022d0a7u, AFON_UP=0x1022d08fu, AFON_GATE=0xb23f7ee0u,
     AF_RESULT_SLOT=0xb1861434u, AF_RESULT_NATIVE=0x1022bb69u, AF_RESULT_EVENT=0x04270011u,
     AF_REPORT_RESULT=0, AF_REPORT_UNCONFIRMED=0xb4, AF_RESULT_IN_FOCUS=2,
     FOCUS_UNKNOWN=0, FOCUS_LOST, FOCUS_READY,
@@ -44,7 +42,7 @@ static z72_u32 trap_focus_seen;
 static z72_u32 trap_shutter_half(void) { return WORD(0xb18698e4u); }
 static z72_u32 trap_shutter_full(void) { return WORD(0xb18698e8u); }
 /* The GPIO callback 1022aaae records SW1, SW2 and AF-ON before posting edges. */
-static z72_u32 trap_af_on(void) { return WORD(0xb18698f4u); }
+static z72_u32 trap_af_on(void) { return WORD(Z72_AFON_PHYSICAL); }
 
 int trap_manual_input(void) { return trap_shutter_half() || trap_shutter_full() || trap_af_on(); }
 z72_u32 trap_manual_epoch(void) { return LOAD(trap_manual_presses); }
@@ -100,8 +98,8 @@ static void trap_release_half(void)
 
 static void trap_press_afon(void)
 {
-    if (trap_af_on() || trap_afon_owned || WORD(AFON_GATE)) return;
-    CALL(AFON_DOWN,void,void)();
+    if (trap_af_on() || trap_afon_owned || WORD(Z72_AFON_GATE)) return;
+    CALL(Z72_AFON_DOWN,void,void)();
     trap_afon_owned=1;
 }
 
@@ -110,8 +108,8 @@ static void trap_release_afon(void)
 {
     if (!trap_afon_owned) return;
     if (!trap_af_on()) {
-        if (WORD(AFON_GATE)) return;
-        CALL(AFON_UP,void,void)();
+        if (WORD(Z72_AFON_GATE)) return;
+        CALL(Z72_AFON_UP,void,void)();
     }
     trap_afon_owned=0;
 }
@@ -209,7 +207,7 @@ static void trap_release_notification(z72_u32 event,const void *argument)
 static int trap_shutter_event(z72_u32 callback)
 {
     if (!trap_available()) return 0;
-    if ((callback==HALF_DOWN || callback==FULL_DOWN || callback==AFON_DOWN) &&
+    if ((callback==HALF_DOWN || callback==FULL_DOWN || callback==Z72_AFON_DOWN) &&
         (auto_armed() || trap_half_hold || trap_auto_batch)) {
         __atomic_add_fetch(&trap_manual_presses,1u,__ATOMIC_RELEASE);
         trap_stop_auto();
@@ -235,7 +233,7 @@ static int trap_shutter_event(z72_u32 callback)
     } else if (callback==HALF_DOWN && trap_half_owned) {
         trap_half_owned=0;
         return 1;
-    } else if (callback==AFON_DOWN && trap_afon_owned) {
+    } else if (callback==Z72_AFON_DOWN && trap_afon_owned) {
         /* Already down: the user's press takes it over. */
         trap_afon_owned=0;
         return 1;
@@ -427,7 +425,12 @@ static void trap_timer(void *arg)
         z72_u32 enabled=trap_options()&TRAP_ENABLED;
         if (LOAD(trap_ready) && (enabled || LOAD(trap_maintenance)))
             CALL(0x10228d59u,void,void (*)(void *),const void *,z72_u32)(trap_poll_input,0,0);
-        CALL(0x103dc539u,void,z72_u32)(enabled || LOAD(trap_maintenance) ? 10 : 80);
+        /* Nikon's Fn AF-ON request posts to the input task and waits for
+         * its acknowledgement. Never run that request on the input task. */
+        int holding=af_hold_pending();
+        if (holding) af_hold_service();
+        int fast=enabled || LOAD(trap_maintenance) || holding || af_hold_configured();
+        CALL(0x103dc539u,void,z72_u32)(fast ? 10 : 80);
     }
 }
 

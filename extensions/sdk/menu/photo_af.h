@@ -10,10 +10,11 @@ struct z72_photo_af_area {
     z72_u32 target,base_row,label,icon; /* Stable target ID; base_row is a native menu row. */
     int (*available)(void);
     int (*selected)(void);
-    int (*select)(void);
+    /* A held shortcut must leave the saved preset and tracking profile intact. */
+    int (*select)(int persist);
     /* Also cancels a pending restore. Presets sharing this callback switch
      * within their family via select(), which owns the whole transition. */
-    int (*leave)(void);
+    int (*leave)(int persist);
     z72_u32 outline; /* Optional second mask for the live HUD. */
 };
 int z72_photo_af_prepare(void);
@@ -44,4 +45,6 @@ void z72_photo_af_hud_after(void);
 void z72_photo_af_hud_prepare_draw(z72_u32 root);
 void z72_photo_af_dial_update(void);
 int z72_photo_af_select(z72_u32 target);
+int z72_photo_af_temporary(z72_u32 target);
+z72_u32 z72_photo_af_revision(void);
 #endif

@@ -22,6 +22,29 @@ static struct extension_settings_file extra_configs[]={
 static z72_u32 cycles[Z72_F2_BUTTONS];
 static struct extension_settings_file cycle_config=Z72_EXTENSION_SETTINGS("AFCYCLE",0x31434641u,0);
 
+static z72_u32 holds[Z72_F2_BUTTONS];
+static struct extension_settings_file hold_config=Z72_EXTENSION_SETTINGS("AFHOLD",0x31484641u,0);
+
+static int valid_holds(const z72_u32 *words,z72_u32 count)
+{
+    if (count!=Z72_F2_BUTTONS) return 0;
+    for (z72_u32 i=0;i<count;++i)
+        if (words[i]!=z72_photo_af_legacy_target(words[i])) return 0;
+    return 1;
+}
+
+z72_u32 af_hold_target(z72_u32 button)
+{
+    return button<Z72_F2_BUTTONS ? __atomic_load_n(&holds[button],__ATOMIC_ACQUIRE) : 0;
+}
+
+int af_hold_configured(void)
+{
+    for (z72_u32 i=0;i<Z72_F2_BUTTONS;++i)
+        if (af_hold_target(i)) return 1;
+    return 0;
+}
+
 static int valid_cycles(const z72_u32 *words,z72_u32 count)
 {
     if (count!=Z72_F2_BUTTONS) return 0;
@@ -39,16 +62,27 @@ z72_u32 af_cycle_mask(z72_u32 button)
     return button<Z72_F2_BUTTONS ? __atomic_load_n(&cycles[button],__ATOMIC_ACQUIRE) : 0;
 }
 
-int af_cycle_save(z72_u32 button,z72_u32 mask)
+static int save_button(const struct extension_settings_file *file,z72_u32 *values,
+                       extension_record_valid valid_record,z72_u32 button,z72_u32 value)
 {
     if (button>=Z72_F2_BUTTONS) return 0;
-    if (af_cycle_mask(button)==mask) return 1;
+    if (__atomic_load_n(&values[button],__ATOMIC_ACQUIRE)==value) return 1;
     z72_u32 next[Z72_F2_BUTTONS];
-    for (z72_u32 i=0;i<Z72_F2_BUTTONS;++i) next[i]=af_cycle_mask(i);
-    next[button]=mask;
-    if (!extension_settings_save_record(&cycle_config,next,Z72_F2_BUTTONS,valid_cycles)) return 0;
-    __atomic_store_n(&cycles[button],mask,__ATOMIC_RELEASE);
+    for (z72_u32 i=0;i<Z72_F2_BUTTONS;++i) next[i]=__atomic_load_n(&values[i],__ATOMIC_ACQUIRE);
+    next[button]=value;
+    if (!extension_settings_save_record(file,next,Z72_F2_BUTTONS,valid_record)) return 0;
+    __atomic_store_n(&values[button],value,__ATOMIC_RELEASE);
     return 1;
+}
+
+int af_cycle_save(z72_u32 button,z72_u32 mask)
+{
+    return save_button(&cycle_config,cycles,valid_cycles,button,mask);
+}
+
+int af_hold_save(z72_u32 button,z72_u32 target)
+{
+    return save_button(&hold_config,holds,valid_holds,button,target);
 }
 
 void af_shortcut_load(void)
@@ -56,6 +90,8 @@ void af_shortcut_load(void)
     z72_u32 saved[Z72_F2_BUTTONS];
     if (extension_settings_load_record(&cycle_config,saved,Z72_F2_BUTTONS,valid_cycles))
         for (z72_u32 i=0;i<Z72_F2_BUTTONS;++i) cycles[i]=saved[i];
+    if (extension_settings_load_record(&hold_config,saved,Z72_F2_BUTTONS,valid_holds))
+        for (z72_u32 i=0;i<Z72_F2_BUTTONS;++i) holds[i]=saved[i];
     int word=extension_settings_select(&config);
     __atomic_store_n(&assignments,word<0 ? 0u : (z72_u32)word,__ATOMIC_RELEASE);
     for (unsigned slot=0;slot<2;++slot) {

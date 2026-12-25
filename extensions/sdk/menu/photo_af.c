@@ -82,11 +82,11 @@ u32 z72_photo_af_name(u32 id)
     return id<=Z72_AF_MAX && extra[id] ? extra[id]->label : 0;
 }
 
-static int leave_others(u32 keep)
+static int leave_others(u32 keep,int persist)
 {
     for (u32 id=Z72_AF_C1;id<=Z72_AF_MAX;++id) {
         if (!extra[id] || (keep && extra[id]->leave==extra[keep]->leave)) continue;
-        if (!extra[id]->leave()) return 0;
+        if (!extra[id]->leave(persist)) return 0;
     }
     return 1;
 }
@@ -169,13 +169,13 @@ u32 z72_photo_af_sync_icon(void)
     return id ? WORD(I_AREA_ICONS+20*(id-1)+8) : 0;
 }
 
-int z72_photo_af_select(u32 id)
+static int select_area(u32 id,int persist)
 {
     if (z72_photo_af_movie() || !id || id>Z72_AF_MAX || id!=z72_photo_af_legacy_target(id) ||
         (id>Z72_AF_NATIVE && !extra[id]) || !available(id,0)) return 0;
-    if (!leave_others(extra[id] ? id : 0)) return 0;
+    if (!leave_others(extra[id] ? id : 0,persist)) return 0;
     int ok;
-    if (extra[id]) ok=extra[id]->select();
+    if (extra[id]) ok=extra[id]->select(persist);
     else {
         u32 area=z72_photo_af_native_area(id);
         CALL(0x1063c7e1u,void,u32,u32)(0x56c,area);
@@ -185,6 +185,20 @@ int z72_photo_af_select(u32 id)
     z72_photo_af_sync_icon();
     return ok;
 }
+
+/* The GUI also handles explicit menu and dial choices while f2 is held.
+ * A later deliberate selection supersedes the pending restore. */
+static u32 revision;
+u32 z72_photo_af_revision(void) { return revision; }
+
+int z72_photo_af_select(u32 id)
+{
+    if (!select_area(id,1)) return 0;
+    ++revision;
+    return 1;
+}
+
+int z72_photo_af_temporary(u32 id) { return select_area(id,0); }
 
 /* Bind confirmation to the displayed row, including a direct touch. */
 #define PICK(n) static u32 pick##n(u32 a,u32 b,u32 c,u32 d) \

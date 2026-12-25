@@ -50,6 +50,10 @@ static void af_shortcut_input(z72_u32 packet)
  * it, so a menu, playback or movie transition cannot apply a stale shortcut. */
 static void af_shortcut_update(void)
 {
+    if (af_hold_update()) {
+        cancel_pending();
+        return;
+    }
     for (u32 i=0;i<Z72_F2_BUTTONS;++i) {
         u32 presses=__atomic_load_n(&pending[i],__ATOMIC_RELAXED);
         if (!presses) continue;
@@ -74,5 +78,7 @@ static void af_shortcut_update(void)
 
 __attribute__((visibility("hidden"))) const struct z72_feature z72_af_area_shortcut={
     .resources=&af_shortcut_resources,.f2=&af_action,.load_settings=af_shortcut_load,
-    .observe_input=af_shortcut_input,.update_live=af_shortcut_update
+    .diagnostics=&af_hold_diagnostics,
+    /* Read the physical release before remapping, even outside photo live view. */
+    .observe_raw_input=af_hold_input,.observe_input=af_shortcut_input,.update_live=af_shortcut_update
 };

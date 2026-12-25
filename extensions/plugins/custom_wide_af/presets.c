@@ -127,21 +127,21 @@ static int activate(u32 preset,u32 size,u32 next,int persist)
     return ok;
 }
 
-static int select_preset(u32 preset)
+static int select_preset(u32 preset,int persist)
 {
     return activate(preset,wide_size(preset-1),
-        (configuration&~SELECTION_MASK)|(preset<<SELECTION_SHIFT),1);
+        (configuration&~SELECTION_MASK)|(preset<<SELECTION_SHIFT),persist);
 }
-static int select_c1(void) { return select_preset(1); }
-static int select_c2(void) { return select_preset(2); }
+static int select_c1(int persist) { return select_preset(1,persist); }
+static int select_c2(int persist) { return select_preset(2,persist); }
 static int selected_c1(void) { return active==1 && !changing && matches(); }
 static int selected_c2(void) { return active==2 && !changing && matches(); }
 
-static int leave(void)
+static int leave(int persist)
 {
-    if (!active && !pending_boot && !geometry_pending && !selected_preset(configuration)) return 1;
+    if (!active && !pending_boot && !geometry_pending && (!persist || !selected_preset(configuration))) return 1;
     if (changing || !apply_size(0)) return 0;
-    if (!save(configuration&~SELECTION_MASK)) {
+    if (persist && !save(configuration&~SELECTION_MASK)) {
         geometry_pending=active && !apply_size(wide_size(active-1));
         return 0;
     }
