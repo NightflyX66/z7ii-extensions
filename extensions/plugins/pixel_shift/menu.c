@@ -297,6 +297,8 @@ static const unsigned short *label(u32 language,u32 index)
             u"Calibrating…",u"Grid calibration saved",u"Calibration capture failed",u"RAW alignment unreliable",
             u"Grid did not converge",u"Calibration save failed",u"Calibration disabled",u"Calibration canceled",
             u"Calibration CSV failed",u"Grid saved, CSV failed",u"Restore settings failed",
+            u"Not started: camera busy",u"Shot #: camera busy",u"Shot #: sensor error",u"Shot #: not saved",
+            u"Saved, photos not grouped",
             u"Preparing calibration",u"Cal. 1/4 Shooting",u"Cal. 1/4 Analyzing",u"Cal. 2/4 Shooting",
             u"Cal. 2/4 Analyzing",u"Cal. 3/4 Shooting",u"Cal. 3/4 Analyzing",u"Cal. 4/4 Shooting",
             u"Cal. 4/4 Analyzing",u"Saving calibration log"
@@ -310,6 +312,8 @@ static const unsigned short *label(u32 language,u32 index)
             u"正在标定…",u"网格标定已保存",u"标定拍摄失败",u"RAW 配准可信度不足",
             u"多轮标定未通过",u"标定保存失败",u"已停用当前张数标定",u"标定已取消",
             u"标定 CSV 写入失败",u"标定已保存，CSV 写入失败",u"拍摄设置恢复失败",
+            u"未开始拍摄：照相机未准备完成",u"第 # 张：照相机未准备完成",u"第 # 张：传感器未就位",u"第 # 张：未能保存",
+            u"照片已保存，但未能编组",
             u"准备自动标定",u"标定 1/4 拍摄中",u"标定 1/4 分析中",u"标定 2/4 拍摄中",
             u"标定 2/4 分析中",u"标定 3/4 拍摄中",u"标定 3/4 分析中",u"标定 4/4 拍摄中",
             u"标定 4/4 分析中",u"正在写入标定记录"
@@ -323,6 +327,8 @@ static const unsigned short *label(u32 language,u32 index)
             u"正在標定…",u"網格標定已儲存",u"標定拍攝失敗",u"RAW 配準可信度不足",
             u"多輪標定未通過",u"標定儲存失敗",u"已停用目前張數標定",u"標定已取消",
             u"標定 CSV 寫入失敗",u"標定已儲存，CSV 寫入失敗",u"拍攝設定恢復失敗",
+            u"未開始拍攝：相機未準備完成",u"第 # 張：相機未準備完成",u"第 # 張：感應器未就位",u"第 # 張：未能儲存",
+            u"相片已儲存，但未能編組",
             u"準備自動標定",u"標定 1/4 拍攝中",u"標定 1/4 分析中",u"標定 2/4 拍攝中",
             u"標定 2/4 分析中",u"標定 3/4 拍攝中",u"標定 3/4 分析中",u"標定 4/4 拍攝中",
             u"標定 4/4 分析中",u"正在寫入標定記錄"
@@ -331,6 +337,8 @@ static const unsigned short *label(u32 language,u32 index)
     if (index==PIXEL_LABEL_COUNT) return help_text[language][0];
     return labels[language][index];
 }
+
+const unsigned short *pixel_label(u32 translation,unsigned index) { return label(translation,index); }
 
 static const unsigned short font_labels[]={
     PIXEL_Y_TITLE,PIXEL_CAL_RUNNING_TEXT,PIXEL_CAL_FIT_TEXT,

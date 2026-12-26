@@ -8,6 +8,7 @@ void full_finish(int saved);
 void full_enable(uint32_t slot);
 int full_pause_base(uint32_t slot);
 void full_load_release(void);
+int full_burst_suspended(void);
 uint32_t full_grain_enabled(void);
 void full_set_grain(uint32_t enabled);
 uint32_t full_glow_mode(void);

@@ -1,7 +1,9 @@
 /* SPDX-License-Identifier: MIT */
 #include "photo_capture_state.h"
 #include "xpan.h"
+#include "preview_crop.h"
 #include "../live_lut/full_master.h"
+#include "../live_lut/jpeg_preview.h"
 
 static z72_u32 active_area,live_source_height,playback_ready,nef_ready;
 
@@ -17,7 +19,8 @@ int z72_xpan_jpeg_update(void)
     const z72_u32 area=z72_xpan_crop_enabled() ? z72_xpan_area() : Z72_VIEW_ORIGINAL;
     const z72_u32 previous=z72_xpan_capture_area();
     if (area!=previous && playback_ready && nef_ready && z72_photo_capture_idle() &&
-        (!area || full_master_grain_install()) &&
+        (!area || (full_master_grain_install() && z72_film_master_preview_install() &&
+                   z72_xpan_rgb_preview_install() && z72_xpan_nef_preview_install())) &&
         full_xpan_jpeg_set(area))
         __atomic_store_n(&active_area,area,__ATOMIC_RELEASE);
 

@@ -32,7 +32,7 @@ ARM 模拟验证了启动直读、提前恢复和补发表的重试条件。六�
 
 将 `Z72NPCAL.BIN` 放到加载卡根目录，与 `Z72APP.BIN` 放在一起。原始 NP3 放在 `CUSTOMPC`，复制后完整关机再开机。相机按 NP3 的字节长度和内容指纹匹配校准，重命名文件或调整 B 槽顺序也能匹配。修改 NP3 内容后，使用新内容重新拟合对应记录。
 
-[模块](../releases/latest/Z72APP.BIN) · [校准文件](../releases/latest/Z72NPCAL.BIN) · [SHA-256 校验](../releases/latest/SHA256SUMS)
+[标准卡载包下载与校验](quick-start.md#复制模块)
 
 [v0.36.0 校准库](#v0360)新增 G200，共 113 条记录。此前批次的实拍对照见 [v0.30.0 批量校准](#np3-batch-v0300)。
 
@@ -81,7 +81,7 @@ ARM emulation verified direct startup reads, early restoration, and retry condit
 
 Put `Z72NPCAL.BIN` beside `Z72APP.BIN` at the root of the card that loads the module and keep the original presets in `CUSTOMPC`. Fully power the camera off and on. The module matches each preset by file length and content fingerprint. Renaming or reordering the files preserves the match. If you edit a preset, fit a new record for its updated content.
 
-[Module](../releases/latest/Z72APP.BIN) · [Calibration file](../releases/latest/Z72NPCAL.BIN) · [SHA-256 checksums](../releases/latest/SHA256SUMS)
+[Download and verify the standard card package](quick-start.md#copy-the-module)
 
 The [v0.36.0 calibration file](#v0360) adds G200 for a total of 113 records. See [v0.30.0 batch calibration](#np3-batch-v0300) for the earlier comparisons.
 
@@ -103,6 +103,18 @@ The table compares how the camera and NX Studio render version 0310 Flexible Col
 | Output             | Uses a shared algorithm for compatible presets. The effect appears in preview and camera JPEGs. The original NEF sensor data is retained.                                                     | Reapplies and permits editing the full preset when developing the NEF.                                                          |
 
 ## 版本更新 / Version history
+
+### v0.44.0
+
+NP3 校准库新增 `PORTRA-400.NP3` R2，共 116 条记录。将原始 NP3 放在模块加载卡的 `CUSTOMPC` 中。Z 7 II 在同一暖光场景复拍，每张机内 JPEG 均与同次曝光的 NEF 在 NX Studio 中套用原始 NP3 后的显影结果对照。 [校准库](../extensions/plugins/flexible_color/calibration/Z72NPCAL.BIN)
+
+The NP3 calibration library adds `PORTRA-400.NP3` R2, bringing the total to 116 records. Keep the original NP3 in `CUSTOMPC` on the module card. The Z 7 II retest used the same warm-lit scene. Each camera JPEG was compared with its matching NEF developed in NX Studio with the original NP3. [Calibration library](../extensions/plugins/flexible_color/calibration/Z72NPCAL.BIN)
+
+| 实拍 / Capture | 平均 / Mean ΔE76 | 第 95 百分位 / 95th percentile ΔE76 |
+| --- | ---: | ---: |
+| 校准前 / Before calibration · DSC_7056、DSC_7057 | 14.74 | 21.92 |
+| R1 · DSC_7058 | 6.09 | 10.64 |
+| R2 · DSC_7059 | 3.77 | 6.43 |
 
 ### v0.42.0
 

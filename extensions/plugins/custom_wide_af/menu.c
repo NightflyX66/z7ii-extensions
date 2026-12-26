@@ -93,6 +93,14 @@ static void wide_page_init(const z72_u32 *page)
 static z72_open_setup_choice open_page;
 static u32 first_label;
 
+u32 af_detection_label(u32 subject)
+{
+    if (subject>=WIDE_SUBJECT_COUNT) return 0xd7u;
+    if (subject<WIDE_SUBJECT_BIRDS) return first_label+(subject ? TEXT_PEOPLE+subject-1 : TEXT_OFF);
+    const struct wide_subject_provider *provider=wide_subject_provider(subject);
+    return provider ? provider->label : 0xd7u;
+}
+
 static u32 wide_show(u32 view)
 {
     u32 previous=wide_view;
@@ -228,8 +236,7 @@ static struct z72_menu_page prepare(u32 label,z72_open_setup_choice opener)
             for (z72_u32 i=0;i<7;++i) item[i]=WORD(source[3]+i*4);
             if (choice) {
                 u32 id=wide_subject_values[row];
-                item[0]=id>=WIDE_SUBJECT_BIRDS ? wide_subject_provider(id)->label :
-                    label+(id ? TEXT_PEOPLE+id-1 : TEXT_OFF);
+                item[0]=af_detection_label(id);
             } else item[0]=labels[view]+row;
             item[1]=item[2]=0xffffu;
             item[3]=0;

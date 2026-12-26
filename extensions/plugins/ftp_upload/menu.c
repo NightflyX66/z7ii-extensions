@@ -38,6 +38,20 @@ static struct ftp_config ftp_draft;
 static struct { u32 id; char path[FTP_PHOTO_PATH_BYTES]; } ftp_photos[FTP_FILE_ROWS-2];
 static struct dcim_folder ftp_folder_next,ftp_folders[FTP_FOLDERS],ftp_file_folder;
 static u32 ftp_folder_count,ftp_folder_more,ftp_photo_count,ftp_more,ftp_files_older,ftp_file_id;
+static u32 ftp_grid_done(int confirmed,int full);
+static struct z72_photo_grid_edit ftp_marks[FTP_BATCH];
+static struct z72_photo_grid_client ftp_grid={
+    .marks=ftp_marks,.limit=FTP_BATCH,.title=FTP_WT7_UPLOAD_TEXT,.selectable=ftp_selectable,
+    .marked=ftp_marked,.pending=ftp_pending,.apply=ftp_apply_marks,.done=ftp_grid_done
+};
+
+static int ftp_grid_owned(u32 header) { return z72_photo_grid_owns(header,&ftp_grid); }
+
+static void ftp_grid_clear_marks(void)
+{
+    __atomic_store_n(&ftp_grid.count,0,__ATOMIC_RELEASE);
+    ftp_grid.resume_image=0;
+}
 
 static const unsigned short *label(u32 language,u32 offset)
 {
@@ -377,15 +391,16 @@ static u32 ftp_show(u32 view,u32 row)
 {
     u32 previous=WORD(ROTATION_PAGE+0x28),old_view=ftp_view,old_row=ftp_focus;
     if (!ftp_header_owned(previous)) return 1;
-    if (ftp_grid_owned(previous)) ftp_grid_leave();
+    if (ftp_grid_owned(previous)) z72_photo_grid_leave();
     struct z72_menu_page page=prepare_view(view,row);
     u32 result=z72_setup_menu_show_child((const u32 *)previous,page.header,page.callbacks);
     if (result) { ftp_view=old_view; ftp_focus=old_row; }
     return result;
 }
 
-u32 ftp_grid_done(int full)
+static u32 ftp_grid_done(int confirmed,int full)
 {
+    (void)confirmed;
     ftp_status_parent=FTP_MENU_ROOT;
     return full ? ftp_show(FTP_MENU_STATUS,3) : ftp_show(FTP_MENU_ROOT,FTP_ROOT_FILES);
 }
@@ -435,7 +450,7 @@ static void ftp_scan_photos(int reset)
 static u32 ftp_open_files(void)
 {
     if (ftp_current_job()!=FTP_JOB_NONE) return ftp_show(FTP_MENU_STATUS,3);
-    if (ftp_grid_open()) return 0;
+    if (z72_photo_grid_open(&ftp_grid,ftp_catalog_formats(),ftp_types()!=FTP_TYPES_ALL)) return 0;
     ftp_scan_photos(1);
     u32 focus=0;
     for (u32 i=0;i<ftp_photo_count;++i)
@@ -721,7 +736,7 @@ static struct z72_menu_page bind_page(u32 text,z72_open_setup_choice opener)
     first_label=text;
     open_page=opener;
     ftp_keyboard_prepare();
-    ftp_grid_prepare();
+    z72_photo_grid_prepare();
     for (u32 view=0;view<FTP_MENU_COUNT;++view) {
         for (u32 i=0;i<6;++i) ftp_pages[view].header[i]=setup[i];
         for (u32 i=0;i<24;++i) ftp_pages[view].title[i]=title[i];
@@ -770,6 +785,7 @@ static const struct z72_feature_setup setup={
 
 __attribute__((visibility("hidden"))) const struct z72_feature z72_ftp_upload={
     .prepare_hooks=ftp_service_prepare,.load_settings=ftp_load_settings,.install_hooks=ftp_service_install,
-    .setup=&setup,.resources=&menu_resources,.playback=&ftp_grid_catalog,.playback_i=&i_menu,.menu_input=&ftp_grid_input,
+    .setup=&setup,.resources=&menu_resources,.playback=&z72_photo_grid_catalog,.playback_i=&i_menu,
+    .menu_input=&z72_photo_grid_input,
     .photo_events=&ftp_photo_events,.holds_wifi=holds_wifi
 };

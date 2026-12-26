@@ -24,8 +24,9 @@ static u32 mipu_submit(u32 context);
 enum {
     MIPU_WRITER_SLOT=0xb2bd08fcu, MIPU_WRITER_NATIVE=0x10268ba5u,
     MIPU_WRITER_BYTES=0x1c4u, MIPU_WRITER_STUBS=0x1c8u,
-    MIPU_READER_UV=0xb2bdc8bcu
+    MIPU_VIEW_TOP=((MIPU_HEIGHT-MIPU_STOCK_HEIGHT)/2u)&~31u
 };
+_Static_assert(!(MIPU_VIEW_TOP*MIPU_PITCH&511u),"Graph 9 reader bank alignment");
 static const u32 mipu_writer_calls[][2]={
     {0x036u,0x103f6a71u}, {0x086u,0x10361117u}, {0x090u,0x1026aa2bu},
     {0x09au,0x103610d3u}, {0x0f2u,0x103f6a71u}, {0x0fcu,0x103f6bb3u},
@@ -254,8 +255,15 @@ static void mipu_graph_copy(u32 work,u32 config,u32 count)
             return;
         }
     }
-    for (u32 i=0;i<count;++i) mipu_expand(config+0x14u+i*MIPU_PAYLOAD);
-    native_writer_descriptors(config,count);
+    /* Graph 9 feeds the native A8 movie still. Keep its stock strip plan,
+     * 1158-row input and FHD output. Only move the reader's Y and UV bases
+     * into the expanded ISP frame, keeping Y on a 512-byte bank boundary.
+     * The recorder reads the full frame from the untouched work+0x94. */
+    for (u32 i=0;i<count;++i) {
+        const u32 input=config+0x14u+i*MIPU_PAYLOAD, y=WORD(input+0x2cu);
+        WORD(input+0x2cu)=y+MIPU_VIEW_TOP*MIPU_PITCH;
+        WORD(input+0x30u)=y+mipu_record_uv()+(MIPU_VIEW_TOP/2u)*MIPU_PITCH;
+    }
 }
 
 static u32 mipu_copy_banks(u32 work,u32 count,u32 config)

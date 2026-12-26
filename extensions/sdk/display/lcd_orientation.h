@@ -8,10 +8,10 @@ enum {
     Z72_LCD_LANDSCAPE=0, Z72_LCD_LEFT, Z72_LCD_RIGHT, Z72_LCD_INVERTED
 };
 
-/* Live HUD positions in upright portrait coordinates, shared by the
- * graphics layout and the feature painters. */
+/* Live HUD positions shared by the graphics layout and feature painters. */
 enum {
     Z72_LCD_PORTRAIT_BATTERY_DX=8, Z72_LCD_PORTRAIT_BATTERY_DY=160,
+    Z72_LCD_EV_X=548, Z72_LCD_EV_Y=138, Z72_LCD_MOVIE_EV_Y=160, Z72_LCD_EV_W=104, Z72_LCD_EV_H=28,
     Z72_LCD_PORTRAIT_HISTOGRAM_TOP=474, Z72_LCD_PORTRAIT_HISTOGRAM_HEIGHT=101
 };
 

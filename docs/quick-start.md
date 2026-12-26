@@ -10,18 +10,13 @@
 
 操作前请备份数据，核对机型、固件版本及文件校验值，确保电量充足，切勿中断固件更新。如果无法理解或接受上述风险，请勿刷入或使用。使用风险由使用者自行承担；本项目不提供任何担保，详见 [MIT 许可证](../LICENSE)。
 
-装好兼容的宿主固件后，日常更新只需更换卡上模块。
-
-主模块支持 `1.70-r4` 和 `1.70-r5`。照片 3D LUT、胶片模拟，以及使用副 E6 的鸟类、飞机和车辆 AF，需要 `1.70-r5`。从 v0.42.0 起，实验性的增强动物识别也需要 `1.70-r5` 和配对主、副模块。可在「设定菜单 → 自定义固件版本」查看已安装的宿主。 [双 E6 主体 AF](bird-af.md#v0320-双-expeed-6--dual-expeed-6)
+标准卡载包使用主副核独立内存，需要 `1.70-r5` 宿主。可在「设定菜单 → 自定义固件版本」查看已安装的宿主。已安装 r5 时只需更新卡上的四个 BIN，无需重刷宿主。
 
 ```mermaid
 flowchart TD
     host{"当前安装状态"}
-    host -->|首次安装或宿主早于 r4| flash["安装 1.70-r5 宿主"]
-    host -->|已有 r4| secondary{"是否使用 r5 专属功能？"}
-    host -->|已有 r5| copy["复制或更新卡上模块"]
-    secondary -->|是| flash
-    secondary -->|否| copy
+    host -->|首次安装或宿主早于 r5| flash["安装现有 1.70-r5 宿主"]
+    host -->|已安装 r5| copy["在同一卡根目录更新四个 BIN"]
     flash --> copy
 ```
 
@@ -29,7 +24,7 @@ flowchart TD
 
 ### 刷入宿主固件
 
-在 macOS 上，可[本地构建 Z7II Tools](../tools/macos/README.md#简体中文)，从菜单栏选择 **Language / 语言 → 简体中文**。打开「相机更新 → 宿主固件」，选择尼康原厂 `Z7_2_0170.bin` 和另一个输出文件夹，点击「生成宿主固件」。生成后点击「复制到存储卡…」写入卡根目录。升级完成后关机，从卡中移走升级文件，再通过「卡上模块」复制配对模块。以下生成器截图为 Windows 版。
+在 macOS 上，可[本地构建 Z7II Tools](../tools/macos/README.md#简体中文)，从菜单栏选择 **Language / 语言 → 简体中文**。打开「相机更新 → 宿主固件」，选择尼康原厂 `Z7_2_0170.bin` 和另一个输出文件夹，点击「生成宿主固件」。生成后点击「复制到存储卡…」写入卡根目录。升级完成后关机，从卡中移走升级文件，再按下文将四个 BIN 复制到卡根目录。以下生成器截图为 Windows 版。
 
 #### 下载最新固件生成器
 
@@ -60,23 +55,21 @@ flowchart TD
 
 ### 复制模块
 
-复制 [release](https://github.com/JKWTCN/z7ii-extensions/tree/main/releases/latest) 文件夹中内容或者 [github release ](https://github.com/JKWTCN/z7ii-extensions/releases)中最新版本的 zip 解压到卡的根目录.
+从 [GitHub Releases](https://github.com/JKWTCN/z7ii-extensions/releases) 下载并解压标准卡载包，按包内的 `SHA256SUMS` 校验文件。
 
-![在 GitHub Release 中下载模块 ZIP](images/quick-start/download-module-zip.png)
+等待写卡结束，关机并取出电池。备份卡上的同名文件，将下表的四个 BIN 从同一发布包一起复制到**同一张卡的根目录**。按需复制其余资源。
 
-复制好后,你的卡的根目录应该是这样子的.
+| 文件 | 用途 |
+| --- | --- |
+| `Z72APP.BIN` | r5 加载的主侧卡载入口 |
+| `Z72MAIN.BIN` | 主侧独立内存中的功能模块 |
+| `Z72SLV.BIN` | r5 加载的副侧卡载入口 |
+| `Z72SMAIN.BIN` | 副侧独立内存中的功能模块 |
+| `LUT/` | [照片 3D LUT](3d-lut.md) 的同名 `.LUT` 和 `.Y3D` 文件 |
+| `Z72NPCAL.BIN` | 风味灵活颜色校准文件 |
+| `SHUTTER1.WAV` 至 `SHUTTER5.WAV` | 五个自定义快门声样例 |
 
-![复制模块后的存储卡根目录](images/quick-start/card-root-after-copy.png)
-
-| 名字                      | 用途                                            |
-| ------------------------- | ----------------------------------------------- |
-| Z72APP.BIN                | 核心模块,移除后恢复原厂功能                     |
-| Z72SLV.BIN                | 照片 3D LUT 和胶片模拟必需的副 E6 模块，也可用于鸟类、飞机和车辆 AF。与配对的主模块放在同一卡根目录 |
-| `LUT/` | [照片 3D LUT](3d-lut.md) 的同名 `.LUT` 和 `.Y3D` 文件。需 r5 和配套双模块 |
-| Z72NPCAL.BIN              | 风味灵活颜色校准文件,如果不使用该功能,可不复制. |
-| SHUTTER1.WAV-SHUTTER5.WAV | 5 个自定义快门声样例                            |
-
-开机后在「设定菜单 → 自定义固件版本」查看宿主版本、模块版本和本次加载模块的卡。[双卡加载顺序和配置目录](#配置目录)
+开机后在「设定菜单 → 自定义固件版本」查看宿主版本、模块版本和本次加载模块的卡。 [双卡加载顺序和配置目录](#配置目录)
 
 ### 配置目录
 
@@ -113,18 +106,13 @@ flowchart TD
 
 Back up your data, check the camera model, firmware version, and file checksums, and make sure the battery has enough charge. Keep the camera powered on throughout the firmware update. Proceed only if you understand and accept the risks. The project is provided without warranty. See the [MIT License](../LICENSE).
 
-Once a compatible host is installed, update the extensions by replacing the module on the memory card.
-
-The main module supports host firmware `1.70-r4` and `1.70-r5`. Photo 3D LUTs, Film simulation, and second-processor support for Bird, Aircraft, or Vehicle AF require `1.70-r5`. Starting with v0.42.0, experimental Enhanced animal detection also requires `1.70-r5` and matching modules. To check the installed host, open **Setup Menu → Custom firmware version**. [Dual EXPEED 6 subject AF](bird-af.md#v0320-双-expeed-6--dual-expeed-6)
+The standard card package uses independent memory for both processors and requires the existing `1.70-r5` host. Check the installed host under **Setup Menu → Custom firmware version**. If r5 is already installed, update the four BIN files on the card.
 
 ```mermaid
 flowchart TD
     host{"Current setup"}
-    host -->|First installation or host older than r4| flash["Install the 1.70-r5 host"]
-    host -->|Host r4| secondary{"Need a feature that requires r5?"}
-    host -->|Host r5| copy["Copy or update the modules on the card"]
-    secondary -->|Yes| flash
-    secondary -->|No| copy
+    host -->|First installation or host older than r5| flash["Install the existing 1.70-r5 host"]
+    host -->|Host r5 already installed| copy["Update all four BIN files on the same card"]
     flash --> copy
 ```
 
@@ -132,7 +120,7 @@ flowchart TD
 
 ### Install the host firmware
 
-On macOS, [build Z7II Tools locally](../tools/macos/README.md#camera-update). In **Camera Update → Host firmware**, select Nikon’s original `Z7_2_0170.bin`, choose a separate output folder and click **Build Host Firmware**. Use **Copy to Card…** to prepare the card. After the camera finishes updating, turn it off, move the update BIN off the card and use **Card modules** to copy the matched pair. The screenshots below show the Windows workflow.
+On macOS, [build Z7II Tools locally](../tools/macos/README.md#camera-update). In **Camera Update → Host firmware**, select Nikon’s original `Z7_2_0170.bin`, choose a separate output folder and click **Build Host Firmware**. Use **Copy to Card…** to prepare the card. After the camera finishes updating, turn it off, move the update BIN off the card and follow the instructions below to copy all four BIN files. The screenshots below show the Windows workflow.
 
 #### Download the host firmware builder
 
@@ -166,21 +154,19 @@ Copy the generated host firmware to the root of the memory card and follow Nikon
 
 ### Copy the module
 
-Copy the contents of the [latest release folder](../releases/latest/) to the root of the memory card, or extract the module ZIP from the latest [GitHub release](https://github.com/JKWTCN/z7ii-extensions/releases) there.
+Download the standard card package from [GitHub Releases](https://github.com/JKWTCN/z7ii-extensions/releases), extract it, and verify the files with the included `SHA256SUMS`.
 
-![Select the module ZIP from the GitHub release assets](images/quick-start/download-module-zip.png)
+Wait for card activity to stop, turn off the camera, and remove the battery. Back up the existing files with matching names. Copy all four BIN files below from the same release to the **root of the same card**, along with any resources you need.
 
-After copying the files, the root of the memory card should look like this.
-
-![Memory card root after copying the module files](images/quick-start/card-root-after-copy.png)
-
-| Filename | Purpose |
+| File | Purpose |
 | --- | --- |
-| `Z72APP.BIN` | Main module. Removing it restores the camera's original functionality. |
-| `Z72SLV.BIN` | Required for photo 3D LUTs and Film simulation. Also supports Bird, Aircraft, and Vehicle AF on the second EXPEED 6. Place it beside the matching main module in the root of the same card. |
-| `LUT/` | Matching `.LUT` and `.Y3D` files for [photo 3D LUTs](3d-lut.md#english). Requires r5 and both modules. |
-| `Z72NPCAL.BIN` | Flexible Color calibration file. Optional if you do not use Flexible Color. |
-| `SHUTTER1.WAV–SHUTTER5.WAV` | Five sample custom shutter sounds. |
+| `Z72APP.BIN` | Main card entry point loaded by r5 |
+| `Z72MAIN.BIN` | Main feature module in dedicated memory |
+| `Z72SLV.BIN` | Secondary card entry point loaded by r5 |
+| `Z72SMAIN.BIN` | Secondary feature module in dedicated memory |
+| `LUT/` | Matching `.LUT` and `.Y3D` files for [photo 3D LUTs](3d-lut.md#english) |
+| `Z72NPCAL.BIN` | Flexible Color calibration file |
+| `SHUTTER1.WAV` through `SHUTTER5.WAV` | Five sample custom shutter sounds |
 
 Turn on the camera and open **Setup Menu → Custom firmware version** to check the host firmware, module version, and which card loaded the module. [Card priority and settings folder](#settings-folder)
 

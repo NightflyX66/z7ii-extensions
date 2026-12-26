@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: MIT */
 #include "full_master.h"
+#include "jpeg_preview.h"
 #include "photo_capture_state.h"
 #include "full_copy.h"
 #include "card_read.h"
@@ -48,6 +49,11 @@ static struct extension_settings_file release_settings=
 void full_load_release(void)
 {
     extension_settings_load_record(&release_settings,saved_release,SAVED_RELEASE_WORDS,valid_saved_release);
+}
+
+int full_burst_suspended(void)
+{
+    return saved_release[SAVED_BURST]!=0;
 }
 
 u32 full_grain_enabled(void)
@@ -538,15 +544,36 @@ static int connect_jpeg(void)
     return 1;
 }
 
+#ifdef Z72_SKIN_SOFTENING
+struct z72_skin_peer *full_skin_jpeg_peer(void)
+{
+    return connect_jpeg() ? &remote->skin : 0;
+}
+#endif
+
 #ifdef Z72_PHOTO_XPAN
 int full_xpan_jpeg_set(uint32_t area)
 {
     if (!connect_jpeg()) return 0;
     z72_slave_peer_invalidate(&remote->xpan_ready,sizeof(remote->xpan_ready));
-    if (!remote->xpan_ready) return 0;
+    if (remote->xpan_ready!=(LUT_XPAN_JPEG_READY|LUT_XPAN_PREVIEWS_READY)) return 0;
     __atomic_store_n(&remote->xpan_area,area,__ATOMIC_RELEASE);
     z72_slave_peer_clean(&remote->xpan_area,sizeof(remote->xpan_area));
     return 1;
+}
+#endif
+
+#ifdef Z72_DATE_STAMP
+int z72_stamp_remote_ready(void)
+{
+    if (!connect_jpeg()) return 0;
+    z72_slave_peer_invalidate(&remote->xpan_ready,sizeof(remote->xpan_ready));
+    return (remote->xpan_ready&LUT_XPAN_JPEG_READY)!=0;
+}
+
+void z72_stamp_remote_publish(const struct stamp_style *style)
+{
+    if (remote) z72_stamp_publish(&remote->stamp,style,1);
 }
 #endif
 
@@ -567,7 +594,10 @@ void full_update_grain(void)
         start_workers();
         attempted=1;
     }
-    if(level || glow) full_master_grain_install();
+    if(level || glow) {
+        full_master_grain_install();
+        z72_film_master_preview_install();
+    }
     u32 workers=__atomic_load_n(&worker_mask,__ATOMIC_ACQUIRE);
     u32 packed=level | (full_grain_size()<<8) | (full_grain_bias()<<16) | (workers<<24) | glow;
     if(remote->grain==packed) return;

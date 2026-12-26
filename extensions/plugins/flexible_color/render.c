@@ -9,7 +9,6 @@
 #include "../live_lut/lut_peer.h"
 
 #define CLOUD_PC_PHOTO_DESCRIPTOR 0xb29a33d0u
-static void cloud_start_in_photo_view(void);
 static void cloud_refresh_selection(void);
 static void cloud_before_capture(void);
 static void cloud_note_live_update(void);
@@ -758,7 +757,7 @@ void cloud_before_live_update(void)
         return;
     }
     if(!__atomic_load_n(&cloud_picker_installed,__ATOMIC_ACQUIRE)) {
-        cloud_start_in_photo_view();
+        cloud_start_photo_init();
         return;
     }
     if(cloud_restore_pending==CLOUD_RESTORE_NEW)
@@ -773,7 +772,7 @@ u32 cloud_picker_ready(void)
 int cloud_install_hook(const struct z72_inline_site *site,u32 target,int entry)
 {
     for(u32 attempt=0;attempt<4;++attempt) {
-        while(!z72_color_photo_ready()) FN(0x103dc539u,void,u32)(50);
+        while(!z72_color_photo_setup_ready()) FN(0x103dc539u,void,u32)(50);
         if(!cloud_menu_ready()) return 0;
         enum z72_inline_result result=entry ? z72_inline_entry_install(site,target) : z72_inline_call_install(site,target);
         if(result!=Z72_INLINE_BUSY) return result==Z72_INLINE_READY;
@@ -787,7 +786,7 @@ static int cloud_install_publisher(void)
     const u32 update=(u32)cloud_running_update;
     if(!cloud_install_hook(&cloud_update_site,update,0)) return 0;
     for(u32 attempt=0;attempt<4;++attempt) {
-        while(!z72_color_photo_ready()) FN(0x103dc539u,void,u32)(50);
+        while(!z72_color_photo_setup_ready()) FN(0x103dc539u,void,u32)(50);
         if(!cloud_menu_ready()) break;
         enum z72_inline_result result=z72_color_publisher_install(0);
         if(result==Z72_INLINE_READY) {
@@ -804,7 +803,7 @@ static int cloud_install_publisher(void)
 static void cloud_init(void)
 {
     /* The task may first run after the camera changes modes again. */
-    while(!z72_color_photo_ready())
+    while(!z72_color_photo_setup_ready())
         FN(0x103dc539u,void,u32)(50);
     if(!cloud_menu_ready() || cloud_pipeline_prepare()) return;
     void *owner=cloud_allocate_storage();
@@ -830,7 +829,7 @@ static void cloud_init(void)
     }
     if(result!=Z72_INLINE_READY)
         __atomic_store_n(&cloud_boot_profile,0,__ATOMIC_RELEASE);
-    cloud_restore_at_startup();
+    if(z72_color_photo_ready()) cloud_restore_at_startup();
     cloud_install_menu();
     __atomic_store_n(&cloud_picker_installed,1,__ATOMIC_RELEASE);
 }
@@ -842,10 +841,10 @@ static void cloud_init_task(void *unused)
     for(;;) FN(0x101045f1u,void,void)();
 }
 
-/* Start the SD scan off the GUI task once native photo live view is active. */
-static void cloud_start_in_photo_view(void)
+/* The photo live view and i menu can both start the same background scan. */
+void cloud_start_photo_init(void)
 {
-    if(__atomic_load_n(&cloud_init_started,__ATOMIC_ACQUIRE) || !z72_color_photo_ready() ||
+    if(__atomic_load_n(&cloud_init_started,__ATOMIC_ACQUIRE) || !z72_color_photo_setup_ready() ||
        !extension_settings_module_drive())
         return;
     static u32 task[8],descriptor[7];

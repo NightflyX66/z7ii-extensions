@@ -35,7 +35,10 @@ enum pixel_text {
     PIXEL_CAL_ARMED_TEXT, PIXEL_CAL_RUNNING_TEXT, PIXEL_CAL_SAVED_TEXT,
     PIXEL_CAL_CAPTURE_TEXT, PIXEL_CAL_FIT_TEXT, PIXEL_CAL_VERIFY_TEXT, PIXEL_CAL_CARD_TEXT,
     PIXEL_CAL_MANUAL_TEXT, PIXEL_CAL_CANCELLED_TEXT, PIXEL_CAL_LOG_TEXT, PIXEL_CAL_SAVED_LOG_TEXT,
-    PIXEL_CAL_RESTORE_TEXT, PIXEL_HUD_PREPARE, PIXEL_HUD_CAPTURE, PIXEL_HUD_ANALYZE,
+    PIXEL_CAL_RESTORE_TEXT,
+    /* A '#' in these stands for "shot/shots" (calibration_hud.h). */
+    PIXEL_SERIES_START_TEXT, PIXEL_SERIES_CAMERA_TEXT, PIXEL_SERIES_SENSOR_TEXT, PIXEL_SERIES_FILE_TEXT,
+    PIXEL_SERIES_GROUP_TEXT, PIXEL_HUD_PREPARE, PIXEL_HUD_CAPTURE, PIXEL_HUD_ANALYZE,
     PIXEL_HUD_WRITE=PIXEL_HUD_CAPTURE+8, PIXEL_LABEL_COUNT
 };
 
@@ -55,6 +58,7 @@ void pixel_calibration_cancel(void);
 unsigned pixel_calibration_status(void);
 void pixel_refresh_menu(void);
 z72_u32 pixel_text_id(unsigned label);
+const unsigned short *pixel_label(z72_u32 translation,unsigned label);
 
 static inline z72_u32 pixel_tick(void)
 {

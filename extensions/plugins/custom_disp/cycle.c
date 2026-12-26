@@ -77,17 +77,26 @@ static int disp_information_visible(void)
 }
 
 /* Also called by the display task. Use only reads here, no GUI calls. */
-static z72_u32 disp_context(void)
+static z72_u32 live_context(enum disp_mode mode)
 {
     z72_u32 menu=DISP_BYTE(0xb1824f0cu),playback=DISP_BYTE(0xb1828174u);
-    if (DISP_WORD(0xb25519b8u) || DISP_WORD(0xb181dabcu) ||
+    if (DISP_WORD(0xb25519b8u)!=mode || DISP_WORD(0xb181dabcu) ||
         (menu>=1 && menu<=3) || (playback>=1 && playback<=3)) return 0;
     z72_u32 output=z72_settled_output();
-    if (output==Z72_LCD_OUTPUT && disp_information_visible()) return output;
-    z72_u32 op=DISP_BYTE(0xb202be70u);
+    if (mode==DISP_PHOTO && output==Z72_LCD_OUTPUT && disp_information_visible()) return output;
+    z72_u32 op=DISP_BYTE(0xb202be70u),state=DISP_BYTE(0xb202c017u);
+    /* In movie live view the highlighted AF controls still leave the
+     * exposure row visible. Keep the EV readout through that transition. */
+    int movie_af=mode==DISP_MOVIE && op==0x0b;
     if (DISP_BYTE(0xb1821b18u) || DISP_WORD(0xb202f728u)!=0xb1821b1cu ||
-        (op!=0 && op!=2 && op!=5) || DISP_BYTE(0xb202c016u) || DISP_BYTE(0xb202c017u)) return 0;
+        (op!=0 && op!=2 && op!=5 && !movie_af) || DISP_BYTE(0xb202c016u) ||
+        (mode==DISP_MOVIE ? state>3 : state!=0)) return 0;
     return output;
+}
+
+static z72_u32 disp_context(void)
+{
+    return live_context(DISP_PHOTO);
 }
 
 static int disp_overlays(void)
@@ -156,7 +165,7 @@ static const unsigned char information_groups[DISP_WIDGETS]={
     /* Shooting mode (5) stays with the exposure row on both outputs, even
      * though the LCD places it at the top. Metering is 7, shots left is 16. */
     [5]=DISP_BASIC,[7]=DISP_BASIC,[8]=DISP_BASIC,[9]=DISP_BASIC,
-    [10]=DISP_BASIC,[11]=DISP_BASIC,[13]=DISP_BASIC,[14]=DISP_BASIC,
+    [10]=DISP_BASIC,[11]=DISP_BASIC,[13]=DISP_BASIC,[DISP_EV_WIDGET]=DISP_BASIC,
     [DISP_ISO_WIDGET]=DISP_BASIC,[DISP_COUNT_WIDGET]=DISP_BASIC,
     [17]=DISP_BASIC,[34]=DISP_BASIC,
     /* Focus mode (2), AF-area mode (3), Active D-Lighting (6), release
@@ -166,6 +175,23 @@ static const unsigned char information_groups[DISP_WIDGETS]={
     [40]=DISP_DETAILED,[41]=DISP_DETAILED,[44]=DISP_DETAILED,
     [46]=DISP_DETAILED,[48]=DISP_DETAILED,[50]=DISP_DETAILED,
     [52]=DISP_DETAILED,[53]=DISP_DETAILED,[60]=DISP_DETAILED};
+
+/* The native detailed photo page is page 0. On custom pages, follow
+ * the icon's own information group, including on the horizon layout. */
+int disp_exposure_page(enum disp_mode mode)
+{
+    z72_u32 output=live_context(mode);
+    if (!output || disp_information_visible() || DISP_BYTE(0xb202be70u+0x40)!=mode) return 0;
+    /* Movie standby and recording use their own native widget masks.
+     * Never apply photo DISP presets or write a photo page in movie mode. */
+    if (mode==DISP_MOVIE) return 1;
+    enum disp_target target=target_for(output);
+    z72_u32 page=DISP_BYTE(0xb202be70u+0x19e);
+    if (!(disp_settings(target)&DISP_MASTER)) return page==0;
+    if (__atomic_load_n(&active_output,__ATOMIC_ACQUIRE)!=output || (page!=0 && page!=3)) return 0;
+    z72_u32 preset=__atomic_load_n(&selections[target].preset,__ATOMIC_ACQUIRE);
+    return (disp_components(target,preset)&information_groups[DISP_EV_WIDGET])!=0;
+}
 
 static void disp_restore_page(void)
 {

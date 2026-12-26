@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: MIT */
 #include "wide.h"
+#include "photo_af.h"
 #include "diagnostics.h"
 #include "inline_call.h"
 
@@ -10,7 +11,7 @@
 #define WIDE_DISPLAY_DRAW_NATIVE 0x10767d11u
 #define WIDE_DISPLAY_REQUEST 0xb1fa3dc8u
 
-enum { WIDE_DISPLAY_BITMAP=1, WIDE_DISPLAY_WITH_SUBJECT=7,
+enum { WIDE_DISPLAY_BITMAP=1, DYNAMIC_DISPLAY=6, WIDE_DISPLAY_WITH_SUBJECT=7,
        WIDE_DISPLAY_PITCH_X=16, WIDE_DISPLAY_PITCH_Y=2, WIDE_DISPLAY_BORDER=2,
        SLOT_BYTES=0x303fu<<7, BANK_SLOTS=5, PIXEL_BYTES=3 };
 
@@ -78,12 +79,7 @@ void wide_display_update(void)
         __atomic_store_n(&bitmap_hook,z72_inline_call_install(&bitmap_site,(u32)bitmap_address),__ATOMIC_RELEASE);
 }
 
-struct wide_display_rect {
-    short x,y,width,height;
-    z72_u32 attributes;
-};
-
-typedef z72_u32 (*wide_display_draw_fn)(z72_u32,const struct wide_display_rect *,
+typedef z72_u32 (*wide_display_draw_fn)(z72_u32,const struct z72_af_display_rect *,
                                         unsigned char *,z72_u32,z72_u32);
 
 static void wide_display_resize_axis(short *origin,short *size,int steps,int low,int high,int pitch)
@@ -106,14 +102,28 @@ static void wide_display_resize_axis(short *origin,short *size,int steps,int low
     *size=resized;
 }
 
-static z72_u32 wide_display_draw(z72_u32 renderer,const struct wide_display_rect *rect,
+static z72_u32 wide_display_draw(z72_u32 renderer,const struct z72_af_display_rect *rect,
                                  unsigned char *request,z72_u32 count,z72_u32 display)
 {
     wide_display_draw_fn draw=(wide_display_draw_fn)WIDE_DISPLAY_DRAW_NATIVE;
     enlarged_request=0;
     if (renderer!=WIDE_DISPLAY_RENDERER || (z72_u32)rect!=0xb1fa3bc0u ||
-        (z72_u32)request!=WIDE_DISPLAY_REQUEST || (display!=1 && display!=4) ||
-        !((count==1 && request[0]==WIDE_DISPLAY_BITMAP) ||
+        (z72_u32)request!=WIDE_DISPLAY_REQUEST || (display!=1 && display!=4))
+        return draw(renderer,rect,request,count,display);
+
+    /* This is the sole owner of the LCD/EVF focus renderer. Dynamic AF
+     * supplies the optional type-6 adjustment through its registered area. */
+    const short *viewport=(const short *)(request+0x0a);
+    if (request[0]==DYNAMIC_DISPLAY && count>1 && count<=9) {
+        const struct z72_photo_af_area *area=z72_photo_af_extension(Z72_AF_DYNAMIC_M);
+        if (area && area->assist_points) {
+            struct z72_af_display_rect points[9];
+            u32 n=area->assist_points(rect,count,viewport,points);
+            if (n) return draw(renderer,points,request,n,display);
+        }
+        return draw(renderer,rect,request,count,display);
+    }
+    if (!((count==1 && request[0]==WIDE_DISPLAY_BITMAP) ||
           (count==2 && request[0]==WIDE_DISPLAY_WITH_SUBJECT)))
         return draw(renderer,rect,request,count,display);
 
@@ -123,7 +133,16 @@ static z72_u32 wide_display_draw(z72_u32 renderer,const struct wide_display_rect
         rect[0].width<4 || rect[0].height<4)
         return draw(renderer,rect,request,count,display);
 
-    const short *viewport=(const short *)(request+0x0a);
+    if (scale==WIDE_SMALL_SIZE) {
+        struct z72_af_display_rect small[2];
+        small[0]=rect[0];
+        if (!wide_small_display_size(rect->width,rect->height,&small->width,&small->height))
+            return draw(renderer,rect,request,count,display);
+        small->x+=(rect->width-small->width)/2;
+        small->y+=(rect->height-small->height)/2;
+        if (count==2) small[1]=rect[1];
+        return draw(renderer,small,request,count,display);
+    }
     int enlarged=width_steps>WIDE_STOCK || height_steps>WIDE_STOCK;
     int left=viewport[0],top=viewport[1],right=viewport[2],bottom=viewport[3];
     if (enlarged) {
@@ -142,7 +161,7 @@ static z72_u32 wide_display_draw(z72_u32 renderer,const struct wide_display_rect
         if (right-left<WIDE_DISPLAY_PITCH_X || bottom-top<4)
             return draw(renderer,rect,request,count,display);
     }
-    struct wide_display_rect resized[2];
+    struct z72_af_display_rect resized[2];
     resized[0]=rect[0];
     wide_display_resize_axis(&resized[0].x,&resized[0].width,width_steps,left,right,
                              enlarged ? WIDE_DISPLAY_PITCH_X : 0);

@@ -1,20 +1,20 @@
-# Portrait display / 后屏竖拍界面
+# Portrait display / 竖拍界面
 
-On the rear screen, shooting information, the 4×3 i menu, its supported settings panels, and the live histogram rotate with the camera. The directional buttons and touch targets follow the portrait i-menu layout.
+The photo and movie i menus rotate on the rear screen and in the electronic viewfinder (EVF). On the rear screen, shooting information and the live histogram also rotate with the camera.
 
-竖拿相机时，后屏的拍摄信息、4×3 i 菜单、支持的 i 菜单设置页及实时直方图会转正。方向键和触控位置跟随 i 菜单的竖拍布局。
+照片和视频 i 菜单在后屏和电子取景器（EVF）中都能随相机方向转正。后屏的拍摄信息和实时直方图也会随相机旋转。
 
 In movie mode, the L/R audio meters and microphone indicators, including **WIDE**, appear upright on the left, clear of the battery, memory-card, and ISO information. The tracking **OK / Exit** hint strip and its inline icons rotate together with their text; their backgrounds and clear areas follow the same layout.
 
 视频竖拍时，L/R 音频电平条及 **WIDE** 等麦克风指示在左侧转正，避开电池、存储卡和 ISO 信息。跟踪对焦的 **OK／退出** 提示栏及行内图标与文字一起转正，背景和清除区域跟随同一布局。
 
-In the Setup Menu, open **Auto rotate info** and choose Enable or Disable. The current state appears on the right. The setting is enabled by default and saved to `EXTENSIONS/ROTDEV.CFG`. The physical MENU screens, playback interface, and electronic viewfinder use the camera’s standard orientation.
+In the Setup Menu, open **Auto rotate info** and choose Enable or Disable. The current state appears on the right. The setting is enabled by default and saved to `EXTENSIONS/ROTDEV.CFG`. The physical MENU screens, playback interface, and regular EVF shooting information keep the camera’s standard orientation.
 
-在「设定菜单」中打开 **自动旋转信息显示**，选择「启用」或「禁用」。列表右侧显示当前状态。此项默认开启，并保存到 `EXTENSIONS/ROTDEV.CFG`。实体 MENU、回放界面和电子取景器使用相机原有朝向。
+在「设定菜单」中打开 **自动旋转信息显示**，选择「启用」或「禁用」。列表右侧显示当前状态。此项默认开启，并保存到 `EXTENSIONS/ROTDEV.CFG`。实体 MENU、回放界面和电子取景器中的常规拍摄信息使用相机原有朝向。
 
-The photo AF-area i-menu picker, its command-dial strip, and the live-view status icon support [Wide-area AF (C1/C2)](custom-wide-area-af.md) in portrait orientation.
+The [two-row photo AF-area picker](photo-af-area.md#english) supports touch and direction buttons in portrait orientation. The command-dial strip and live-view status icon also support [Wide-area AF (C1/C2)](custom-wide-area-af.md) in portrait orientation.
 
-竖拍时，可以在照片 i 菜单的 AF 区域模式中用方向键、触摸或波轮切换 [宽区域 AF（C1/C2）](custom-wide-area-af.md)。取景状态栏也会随方向显示当前预设的图标。
+竖拍时，可在[照片 AF 区域双行菜单](photo-af-area.md)中用方向键或触摸选择区域和主体。也可以用波轮切换 [宽区域 AF（C1/C2）](custom-wide-area-af.md)。取景状态栏也会随方向显示当前预设的图标。
 
 The photo AF-area picker and command-dial strip also include [Subject tracking](subject-tracking.md) in AF-C.
 
@@ -36,6 +36,14 @@ The movie portrait layout, including the audio meters, WIDE indicator, and track
 
 ## Portrait i menu / 竖拍 i 菜单
 
+With **Auto rotate info** enabled, open the i menu on either display and turn the camera. The same twelve items move from six columns and two rows to four columns and three rows in either portrait orientation. The highlight stays on the same item. Directional controls follow the layout on both displays. On the rear screen, touch targets move with the tiles and rotation waits until you release a pressed tile.
+
+启用**自动旋转信息显示**后，在后屏或电子取景器中打开 i 菜单，转动相机即可切换布局。横拍时为 6 列 2 行，向左或向右竖拍时为 4 列 3 行。原来的选中项保持高亮，方向键跟随新布局。后屏触控位置也会随菜单项移动。按住菜单项时，松手后再旋转。
+
+ARM emulation covered rotation on both displays in photo and movie mode, including the command-dial strip, the photo AF-area picker and the movie frame size/frame rate picker.
+
+后屏和电子取景器中的照片、视频 i 菜单旋转均已通过 ARM 模拟测试，覆盖波轮快调、照片 AF 区域模式和视频画面尺寸/帧频选择页。
+
 从 v0.39.1 起，行末按右进入下一行首项，行首按左进入上一行末项。到达菜单首尾时循环。
 
 Starting with v0.39.1, pressing Right at the end of a row moves to the first item of the next row. Pressing Left at the start of a row moves to the last item of the previous row. Navigation wraps at the ends of the menu.
@@ -48,6 +56,10 @@ Starting with v0.39.1, pressing Right at the end of a row moves to the first ite
 
 ## i-menu settings / i 菜单设置页
 
+**White balance**, **Set Picture Control** and **MB-N11 info** open in the same orientation as the i menu and follow the camera as you turn it. This works in photo and movie mode on the rear screen and in the EVF. **View memory card info** follows the same behavior in photo mode. ARM replay covered all four screens.
+
+在照片和视频模式下，从后屏或电子取景器的 i 菜单打开「白平衡」「设定优化校准」和「MB-N11 信息」时，设置页与 i 菜单朝向一致，打开后也会随相机转动。照片模式的「查看存储卡信息」同样支持旋转。这四个页面已通过 ARM 模拟测试。
+
 ![Flash mode settings in portrait orientation](images/z7ii-portrait-flash-settings.png)
 
 ## Live view / 取景画面
@@ -59,6 +71,11 @@ Starting with v0.39.1, pressing Right at the end of a row moves to the first ite
 ![Hardware-verified portrait movie display with upright WIDE, audio meters, and OK hint / 已实机验证的视频竖拍画面，WIDE、音频电平和 OK 提示均已转正](images/z7ii-portrait-video.jpg)
 
 ## 版本更新 / Version history
+
+### v0.45.0
+
+- 照片和视频 i 菜单打开后可在后屏和取景器中随相机方向切换布局，方向键和后屏触控位置随之调整。已通过 Z 7 II 实机验证。 [PR #60](https://github.com/JKWTCN/z7ii-extensions/pull/60)
+- Open photo and movie i menus now rotate on the monitor and in the viewfinder. Directional controls and monitor touch targets follow the new layout. Verified on a Z 7 II.
 
 ### v0.39.1
 

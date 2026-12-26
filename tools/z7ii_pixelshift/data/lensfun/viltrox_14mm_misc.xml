@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Excerpt of the Lensfun lens database, data/db/misc.xml lines 2940-2951 (git master,
+  fetched 2026-12-11): https://github.com/lensfun/lensfun/blob/master/data/db/misc.xml
+  Calibration uploaded in Lensfun issue #2859 (closed 2026-09-04), measured on a Nikon
+  Z6III. Used for the Nikon Z 7II: same Z mount, same full-frame 3:2 format (crop factor 1.0),
+  so the normalised Lensfun radius is the same point on both bodies.
+
+  Licence: Creative Commons Attribution-ShareAlike 3.0 Unported (CC BY-SA 3.0),
+  https://creativecommons.org/licenses/by-sa/3.0/ . Attribution: the Lensfun project and
+  its contributors. Unmodified except for this comment and the <lensdatabase> wrapper.
+  This file and everything generated from it (extensions/plugins/pixel_merge/core/ps_lens_db.h)
+  are under CC BY-SA 3.0, not under the MIT licence of the code around them.
+-->
+<lensdatabase version="2">
+	<lens>
+        <maker>Viltrox</maker>
+        <model>Viltrox AF 14mm f/4.0 Z/FE</model>
+        <model lang="en">Viltrox AF 14mm f/4.0</model>
+        <mount>Nikon Z</mount>
+        <mount>Sony E</mount>
+        <cropfactor>1.0</cropfactor>
+        <calibration>
+            <!-- Taken with Nikon Z6M3 -->
+            <distortion model="ptlens" focal="14" a="0.03431" b="-0.11264" c="0.09647"/>
+        </calibration>
+    </lens>
+
+</lensdatabase>

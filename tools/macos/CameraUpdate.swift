@@ -12,7 +12,8 @@ struct CameraUpdate {
     static let filename = "Z7_2_0170.bin"
     static let moduleFolder = Bundle.main.bundleURL.appendingPathComponent("Contents/Resources/Card")
     static let version = "v" + (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?")
-    static let pair = ["Z72SLV.BIN", "Z72APP.BIN"] // Publish the entry point last.
+    static let entryFiles = ["Z72SLV.BIN", "Z72APP.BIN"] // Install the main entry last.
+    static let cardModules = ["Z72MAIN.BIN", "Z72SMAIN.BIN"] + entryFiles
 
     let source: URL
     let names: [String]
@@ -28,7 +29,7 @@ struct CameraUpdate {
 
     init(calibration: Bool, folder: URL = moduleFolder, version: String = version) throws {
         source = folder
-        names = (calibration ? ["Z72NPCAL.BIN"] : []) + Self.pair
+        names = (calibration ? ["Z72NPCAL.BIN"] : []) + Self.cardModules
         let manifest = try String(contentsOf: folder.appendingPathComponent("SHA256SUMS"), encoding: .utf8)
         var entries: [String: String] = [:]
         for line in manifest.split(separator: "\n") {
@@ -97,7 +98,7 @@ struct CameraUpdate {
         if let update = contents.first(where: { $0.uppercased().hasPrefix("Z7_2_") && $0.lowercased().hasSuffix(".bin") }) {
             throw UpdateError(tr("Move %@ off the card or choose a different folder before continuing.", update))
         }
-        let affected = isHost ? Self.pair : names
+        let affected = isHost ? Self.entryFiles : names
         let previous = contents.filter { affected.contains($0.uppercased()) }.sorted()
         for file in previous {
             guard allowBackup else { throw UpdateError(tr("%@ already exists. Choose a different folder.", file)) }
@@ -109,7 +110,7 @@ struct CameraUpdate {
         return Plan(directory: directory, device: device.uint64Value, inode: inode.uint64Value, previous: previous)
     }
 
-    /// Stage and check all new files before moving the old pair. All renames
+    /// Stage and check all new files before moving the old files. All renames
     /// stay on the same volume. A retained backup also allows manual rollback.
     func copy(_ plan: Plan) throws -> String {
         let fm = FileManager.default

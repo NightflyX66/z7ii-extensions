@@ -7,11 +7,16 @@
 static char directory[sizeof("?:\\EXTENSIONS")];
 static int startup_settings;
 static z72_u32 startup_cfg_ms;
+static z72_u32 startup_cfg_skipped;
+static z72_u32 startup_user_ms;
 static extension_settings_save_route save_route;
+static enum { INDEX_NEW, INDEX_EMPTY, INDEX_READY, INDEX_FAILED } startup_index_state;
+static int startup_missing(const char *stem);
 
 static void extension_settings_use_drive(char drive,int startup)
 {
     startup_settings=startup;
+    startup_index_state=INDEX_NEW;
     directory[0]=0;
     if (drive!='A' && drive!='B') return;
 
@@ -42,6 +47,15 @@ void extension_settings_finish_startup(void)
 z72_u32 extension_settings_startup_ms(void)
 {
     return startup_cfg_ms;
+}
+
+z72_u32 extension_settings_startup_skipped(void) { return startup_cfg_skipped; }
+z72_u32 extension_settings_startup_user_ms(void) { return startup_user_ms; }
+
+void extension_settings_account_user_ms(z72_u32 elapsed)
+{
+    startup_user_ms+=elapsed;
+    startup_cfg_ms+=elapsed;
 }
 
 char extension_settings_module_drive(void)
@@ -112,8 +126,14 @@ z72_u32 extension_settings_read_slot(struct extension_settings_file *settings,z7
     if (slot>Z72_SETTINGS_USER_SLOTS) return 0;
     settings->drive=directory[0];
     if (!settings->drive) return 0;
-    const int startup=startup_settings;
+    /* User profiles are timed as a whole, including scanning and packing. */
+    const int startup=startup_settings && !slot;
     z72_u32 start=startup ? Z72_CARD_CALL(0x1062e59du,z72_u32,void)() : 0;
+    if (startup && startup_missing(settings->stem)) {
+        startup_cfg_skipped+=2; /* Both CFG and BAK would have been probed. */
+        startup_cfg_ms+=Z72_CARD_CALL(0x1062e59du,z72_u32,void)()-start;
+        return 0;
+    }
     _Alignas(64) z72_u32 data[RECORD_BUFFER_WORDS];
     char path[SLOT_PATH_BYTES];
     settings_path(path,settings->stem,"CFG",slot);
@@ -164,15 +184,90 @@ int extension_settings_slot_exists(z72_u32 slot)
     return directory_exists(path);
 }
 
-/* C 1.70 directory scan records, as used by the native Picture Control list. */
-struct settings_directory_entry {
-    char alias[14];
-    unsigned short name[256];
-    unsigned char attributes,remainder[17];
-};
-_Static_assert(sizeof(struct settings_directory_entry)==0x220,"directory record size");
-
 enum { SCAN_BATCH=16, CFG_NAME_BYTES=sizeof("12345678.CFG"), FILE_MISSING=0x043a0084u };
+
+int extension_settings_scan_slot(z72_u32 slot,directory_callback collect)
+{
+    if (!directory[0] || slot>Z72_SETTINGS_USER_SLOTS) return 0;
+    char path[SLOT_PATH_BYTES];
+    char *end=slot_directory(path,slot);
+    *end++='\\';
+    *end=0;
+    z72_u32 status=Z72_CARD_CALL(0x104d3e93u,z72_u32,const char *,z72_u32,directory_callback,z72_u32)(
+        path,0x27u,collect,0xf00u);
+    /* A complete listing can end with FILE_MISSING. Callers must also
+     * check that the callback received usable entries. */
+    return status==FS_OK || status==FILE_MISSING;
+}
+
+/* Invalidate before changing a source even within the same FAT timestamp.
+ * A failed delete is safe only when stat confirms the cache is absent. */
+int extension_settings_discard_cache(z72_u32 slot)
+{
+    if (!directory[0] || !slot || slot>Z72_SETTINGS_USER_SLOTS) return 0;
+    char path[SLOT_PATH_BYTES];
+    settings_path(path,Z72_USER_CACHE_STEM,"CFG",slot);
+    if (!Z72_CARD_CALL(0x105beb81u,z72_u32,const char *)(path)) return 1;
+    static _Alignas(64) struct settings_directory_entry entry;
+    z72_u32 status=Z72_CARD_CALL(0x104711ddu,z72_u32,const char *,void *)(path,&entry);
+    return status && Z72_CARD_CALL(0x104d3a19u,z72_u32,z72_u32)(status)==FILE_MISSING;
+}
+
+/* At startup only, rule out absent pairs of files in the main folder.
+ * A saved U slot normally has a complete set, so keep its direct reads.
+ * The scanner must not perform any nested card operations. */
+enum { STARTUP_SCAN_LIMIT=256, STEM_BITS=2048 };
+static z72_u32 startup_stems[STEM_BITS/32],startup_entries;
+
+/* Index the first 8 characters regardless of suffix. A collision, a backup
+ * or even a matching temporary file keeps both normal read attempts. */
+static z72_u32 stem_bit(const char *name,const unsigned short *wide)
+{
+    z72_u32 hash=0;
+    for (z72_u32 i=0;i<8;++i) {
+        z72_u32 c=wide ? wide[i] : (unsigned char)name[i];
+        if (!c || c=='.') return i ? hash%STEM_BITS : STEM_BITS;
+        if (c>127 || !name_char((unsigned char)c)) return STEM_BITS;
+        hash=hash*31+(c|32u);
+    }
+    return hash%STEM_BITS;
+}
+
+static z72_u32 collect_startup_stems(const struct settings_directory_entry *entries,z72_u32 count)
+{
+    if (startup_index_state==INDEX_FAILED || !entries || count>STARTUP_SCAN_LIMIT-startup_entries)
+        goto uncertain;
+    startup_entries+=count;
+    for (z72_u32 i=0;i<count;++i) {
+        const struct settings_directory_entry *entry=&entries[i];
+        if (entry->attributes&0x18u) continue;
+        if (!entry->alias[0] && !entry->name[0]) goto uncertain;
+        for (int wide=0;wide<=1;++wide) {
+            if (wide ? !entry->name[0] : !entry->alias[0]) continue;
+            z72_u32 bit=stem_bit(entry->alias,wide ? entry->name : 0);
+            if (bit==STEM_BITS) goto uncertain;
+            startup_stems[bit/32]|=1u<<(bit%32);
+            startup_index_state=INDEX_READY;
+        }
+    }
+    return 0;
+uncertain:
+    startup_index_state=INDEX_FAILED;
+    return 1;
+}
+
+static int startup_missing(const char *stem)
+{
+    if (startup_index_state==INDEX_NEW) {
+        startup_entries=0;
+        startup_index_state=INDEX_EMPTY;
+        if (!extension_settings_scan_slot(0,collect_startup_stems)) startup_index_state=INDEX_FAILED;
+    }
+    if (startup_index_state!=INDEX_READY) return 0;
+    z72_u32 bit=stem_bit(stem,0);
+    return bit<STEM_BITS && !(startup_stems[bit/32]&(1u<<(bit%32)));
+}
+
 /* The file service runs the callback while scanning. Delete only after it returns. */
 static struct {
     char names[SCAN_BATCH][CFG_NAME_BYTES];
@@ -209,7 +304,6 @@ static z72_u32 collect_settings_files(const struct settings_directory_entry *ent
 
 static int remove_slot_files(char *path,char *filename,int primary)
 {
-    typedef z72_u32 (*directory_callback)(const struct settings_directory_entry *,z72_u32);
     do {
         reset_scan.count=0;
         reset_scan.primary=primary;
@@ -242,6 +336,7 @@ int extension_settings_clear_slot(z72_u32 slot)
 int extension_settings_write_slot(const struct extension_settings_file *settings,const z72_u32 *words,
                                   z72_u32 count,extension_record_valid valid,z72_u32 slot)
 {
+    if (startup_settings && !slot) startup_index_state=INDEX_FAILED;
     if (slot>Z72_SETTINGS_USER_SLOTS || !count || count>Z72_SETTINGS_RECORD_WORDS ||
         !extension_settings_record_valid(settings,words,count,valid) ||
         !extension_settings_directory_ready(settings->drive)) return 0;

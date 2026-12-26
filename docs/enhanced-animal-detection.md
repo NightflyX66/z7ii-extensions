@@ -4,11 +4,30 @@
 
 ## 简体中文
 
-v0.43.0 的「照片拍摄菜单 → 增强动物识别」提供关、猫、狗三种选项，默认关闭。使用 `1.70-r5` 宿主，并把配套的 `Z72APP.BIN` 和 `Z72SLV.BIN` 放在同一卡根目录。
+在「照片拍摄菜单 → **增强动物识别**」选择「开」，即可同时启用猫和狗的补检。v0.45.0 默认关闭。关闭后仍可使用原厂动物识别。使用 `1.70-r5` 宿主，将同一套 `Z72APP.BIN`、`Z72MAIN.BIN`、`Z72SLV.BIN` 和 `Z72SMAIN.BIN` 放在同一张卡的根目录。 [安装说明](quick-start.md#复制模块)
 
-模式保存在模块加载卡的 `EXTENSIONS/PETMODE.CFG`，FAT32 使用 `Z72EXT` 目录。从旧版升级后请重新选猫或狗。旧版开关保留在原来的 `PETAF.CFG`，换回旧版时仍可使用。
+1. 在照片模式选择 AF-S 或 AF-C，打开 **i 菜单 → AF 区域模式**。
+2. 上排选择自动区域或宽区域 S、L、C1、C2，下排选择「动物」，按 OK 确认。 [区域选择](photo-af-area.md)
+3. 半按快门或按 AF-ON 对焦。原厂候选优先。没有候选时，副 E6 的 Gen4 V8 模型先定位头部，再检查双眼。锁定双眼时取两眼中点附近作为候选位置。主 E6 要求相同取景区域内的两次有效检测在 180 ms 内位置和大小相近，再平滑候选框并用当前画面复核。 [PR #61](https://github.com/JKWTCN/z7ii-extensions/pull/61)
 
-选择照片 AF-S 或 AF-C，在「照片拍摄菜单 → [AF 主体识别选项](af-detection.md)」选择「动物」。AF 区域模式可选自动区域 AF、宽区域 AF（L）、C1 或 C2。原厂候选优先。空缺时，副 E6 使用所选物种的 Gen2 模型补检。主 E6 确认两帧位置和尺寸一致后，将头框交给原厂跟踪与对焦。R14b 会收缩贴边头框，最小保留尺寸为 12×12。副 E6 不可用时由原厂识别处理。 [PR #44](https://github.com/JKWTCN/z7ii-extensions/pull/44)
+开关保存在模块加载卡的 `EXTENSIONS/PETMODE.CFG`，FAT32 使用 `Z72EXT/PETMODE.CFG`。升级时原「猫」「狗」均读作「开」，原「关」保持关闭。若需降级后恢复原物种选择，请在重新保存开关前备份该文件。
+
+### v0.45.0 实机记录
+
+已在 Z 7 II 上验证。通过「设定菜单 → 导出日志」查看 `[pet_af]`。模型标识为 `gen4_twostage_s1v8_s2v8`，开启时为 `mode=on`。同次开机的计数累计，两份快照取最后一份。
+
+副核完成 81 次推理，平均 22.66 ms，主副核平均往返 29.76 ms，超时 0 次。模型记录了 2 次眼部锁定和 2 个有效候选，连续两帧确认和提交给原厂 AF 均为 0 次。这组数据无法衡量实际合焦率。
+
+### v0.44.0 实机记录
+
+Gen3 使用独立的猫、狗模式。 [PR #48](https://github.com/JKWTCN/z7ii-extensions/pull/48)
+
+| 模式 | 副核完成次数 | 平均副核推理 | 有效头框 | 两帧确认 / 提交 |
+| --- | ---: | ---: | ---: | ---: |
+| 猫 | 88 | 34.0 ms | 0 | 0 / 0 |
+| 狗 | 48 | 34.8 ms | 2 | 0 / 0 |
+
+猫狗两档均无副核超时。这组日志确认 Gen3 在实机运行，补框收益仍待专项验证。训练数据说明见 [模型资料](../tools/pet_af/README.md)。
 
 ### v0.43.0 实机记录
 
@@ -49,9 +68,23 @@ Z 7 II 实机确认了副核推理与往返计时，295 次完成的请求中返
 
 ## English
 
-In v0.43.0, **Photo Shooting Menu → Enhanced animal detection** offers Off, Cat, and Dog. It defaults to Off. Use host `1.70-r5` with matching `Z72APP.BIN` and `Z72SLV.BIN` files on the same card. The module saves the mode to `EXTENSIONS/PETMODE.CFG` or `Z72EXT/PETMODE.CFG` on FAT32. After upgrading, select Cat or Dog again. The previous switch stays in `PETAF.CFG` for use with the older module.
+Choose **Photo Shooting Menu → Enhanced animal detection → On** to enable supplementary detection for both cats and dogs. The default is Off. Nikon animal detection remains available when the enhancement is off. Use host `1.70-r5` and copy `Z72APP.BIN`, `Z72MAIN.BIN`, `Z72SLV.BIN` and `Z72SMAIN.BIN` from the same package to the root of one card. [Installation guide](quick-start.md#copy-the-module)
 
-In photo AF-S or AF-C, choose **Photo Shooting Menu → [AF Detection options](af-detection.md#english) → Animals**. Select Auto-area AF, Wide-area AF (L), C1 or C2. Nikon's candidates take priority. When the list is empty, the second EXPEED 6 runs the Gen2 model for the selected species. The main processor checks agreement across two frames and passes the candidate to Nikon for tracking and focusing. R14b clips head boxes at frame edges and keeps boxes at least 12×12. Nikon animal detection handles the frame when the companion is unavailable. [PR #44](https://github.com/JKWTCN/z7ii-extensions/pull/44)
+1. In photo mode, select AF-S or AF-C and open **i menu → AF-area mode**.
+2. Select Auto-area or Wide-area S, L, C1 or C2 in the top row. Select Animals in the bottom row and press OK. [AF-area selection](photo-af-area.md#english)
+3. Half-press the shutter-release button or press AF-ON. Nikon candidates take priority. When there are none, the Gen4 V8 model on the second EXPEED 6 locates the head and checks both eyes. An eye lock places the candidate near their midpoint. The main processor requires two detections with similar positions and sizes in the same area within 180 ms. It smooths the box and checks it against the current frame before submission. [PR #61](https://github.com/JKWTCN/z7ii-extensions/pull/61)
+
+The module card stores the switch in `EXTENSIONS/PETMODE.CFG` or `Z72EXT/PETMODE.CFG` on FAT32. Existing Cat and Dog settings both load as On. Off stays off. To preserve a species selection for an older version, back up this file before saving the switch again.
+
+### v0.45.0 camera results
+
+Verified on a Z 7 II. Choose **Setup Menu → Export log** and look for `model=gen4_twostage_s1v8_s2v8` and `mode=on` in `[pet_af]` when enabled. Counters accumulate during a session. The figures below use the final snapshot.
+
+The second processor completed 81 inferences with no timeouts. Inference averaged 22.66 ms and round trips averaged 29.76 ms. The model recorded two eye locks and two valid candidates. None passed two-frame confirmation or reached Nikon AF in this sample. These counters cannot establish focus accuracy.
+
+### v0.44.0 camera results
+
+The cat model completed 88 companion inferences, averaging 34.0 ms, with no valid head boxes. The dog model completed 48, averaging 34.8 ms, with two valid head boxes. Neither mode produced a confirmed candidate or a companion timeout in this sample. See the [model notes](../tools/pet_af/README.md) for training data.
 
 Camera logs recorded three Cat submissions and nine Dog submissions to Nikon AF. The Dog model passed its eye-lock check five times, while the Cat model ran the eye stage without reaching the threshold. The eye check places the head-box center between the two eyes. These logs do not identify individual eye-lock submissions or verify focus on an eye. They also do not distinguish the exact R14 and R14b builds, so the edge-box and small-target changes still need specific verification. Use **Setup Menu → Export log** to read `[pet_af]`.
 

@@ -4,14 +4,16 @@
 #include "feature_labels.h"
 
 typedef z72_u32 u32;
-enum { FACES=24, STYLES=18, LANGUAGES=36, HEADER=64 };
+enum { FACES=24, STYLES=18, LANGUAGES=36, HEADER=64,
+       LATIN_STYLE=4, SMALL_SIZE=24, SMALL_STYLE=STYLES+Z72_FEATURE_COUNT };
 #define FONT_ROOTS ((volatile u32 *)0xb1d60b58u)
 #define FONT_CLASSES (*(volatile u32 *)0xb1d60b7cu)
 
 static const void *faces[FACES+Z72_FEATURE_COUNT];
 static u32 sizes[FACES+Z72_FEATURE_COUNT];
-static const void *groups[STYLES+Z72_FEATURE_COUNT];
-static unsigned char classes[STYLES+Z72_FEATURE_COUNT];
+static const void *groups[STYLES+Z72_FEATURE_COUNT+1];
+static unsigned char classes[STYLES+Z72_FEATURE_COUNT+1];
+static unsigned char small_text[LANGUAGES][8],small_style=LATIN_STYLE;
 static unsigned char languages[Z72_FEATURE_COUNT][LANGUAGES][8];
 
 static void copy(void *dst,const void *src,u32 len)
@@ -100,9 +102,18 @@ void z72_menu_fonts_install(unsigned char *storage,unsigned char *styles)
         }
         label+=z72_feature_label_count(i);
     }
+    /* Use the stock Latin face for filenames. Localized menu faces can lack the underscore. */
+    _Static_assert(SMALL_STYLE<256,"Styles are stored in one byte");
+    copy(small_text,groups[LATIN_STYLE],sizeof(small_text));
+    for (u32 i=0;i<LANGUAGES;++i) small_text[i][1]=SMALL_SIZE;
+    groups[SMALL_STYLE]=small_text;
+    classes[SMALL_STYLE]=classes[LATIN_STYLE];
+    small_style=SMALL_STYLE;
     __asm__ volatile("dmb sy" ::: "memory");
     FONT_ROOTS[0]=(u32)faces;
     FONT_ROOTS[1]=(u32)sizes;
     FONT_ROOTS[2]=(u32)groups;
     FONT_CLASSES=(u32)classes;
 }
+
+unsigned char z72_menu_small_style(void) { return small_style; }

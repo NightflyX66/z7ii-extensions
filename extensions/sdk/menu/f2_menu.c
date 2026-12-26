@@ -11,7 +11,7 @@ typedef z72_u32 u32;
 #define HALF(a) (*(volatile unsigned short *)(a))
 #define CALL Z72_SWITCH_CALL
 enum { AF_MENU_BUTTONS=Z72_F2_BUTTONS, AF_NATIVE_BUTTONS=Z72_F2_NATIVE_BUTTONS,
-       AF_ACTIONS=Z72_FEATURE_COUNT+2, AF_MENU_ROWS=Z72_F2_STOCK_ROWS+1+AF_ACTIONS,
+       AF_ACTIONS=16, AF_MENU_ROWS=Z72_F2_STOCK_ROWS+1+AF_ACTIONS,
        AF_MENU_EVENTS=16, AF_MENU_NONE_EVENTS=15,
        AF_MENU_TOTAL_ROWS=151+(Z72_F2_STOCK_ROWS+1)*Z72_F2_EXTRA_BUTTONS+AF_MENU_BUTTONS*AF_ACTIONS,
        FIRST_ROW_ID=0x3400u, FACTORY_ROW_ID=FIRST_ROW_ID-Z72_F2_EXTRA_BUTTONS, UNASSIGNED=0xd7u,
@@ -20,6 +20,7 @@ enum { AF_MENU_BUTTONS=Z72_F2_BUTTONS, AF_NATIVE_BUTTONS=Z72_F2_NATIVE_BUTTONS,
        F2_ROOT_ROWS=F2_ROOT_NATIVE_ROWS+Z72_F2_EXTRA_BUTTONS,
        F2_ROOT_WIDGETS=0x116db358u, F2_ROOT_WIDGET_COUNT=9, F2_WIDGET_WORDS=8,
        F2_TITLE_WIDGET=0x86a, F2_DESCRIPTION_WIDGET=0x86b, F2_TEXT_RIGHT=374,
+       F2_TEXT_TOP=60, F2_TEXT_HEIGHT=52, F2_TEXT_UNITS=64, F2_MIN_FONT_SIZE=14,
        F2_BODY=0x86c, F2_REAR=0x1587, F2_BODY_DRAW=0x10650bd1u };
 static const u32 af_menu_pages[]={0xb2bbb800,0xb2bbb8b0,0xb2bbb960,0xb2bbba10,0xb2bbba68};
 static const u32 af_menu_headers[]={0xb1850b64,0xb1850bc4,0xb1850c24,0xb1850c84,0xb1850cb4};
@@ -279,29 +280,98 @@ static u32 af_description_label(const u32 *page)
     return 0;
 }
 
-static void af_fit_grid_text(u32 widget)
+/* Prefer a word boundary near the middle, with a slightly longer first
+ * line for unspaced labels. Never split a UTF-16 surrogate pair. */
+static u32 af_grid_break(const unsigned short *text,u32 count)
 {
-    if (!extra || !WORD(widget+0x44)) return;
+    u32 best=0,score=~0u,ideal=(count*3+2)/5;
+    for (u32 i=1;i<count;++i) {
+        u32 prev=text[i-1],next=text[i];
+        if (next=='\n') return i;
+        if ((next&0xfc00u)==0xdc00u || prev==' ' || prev=='(' || prev==u'（' ||
+            next==')' || next==u'）' || next=='/' || next=='-' ||
+            next==u'ー' || next==u'、' || next==u'。') continue;
+        u32 cost=i>ideal ? i-ideal : ideal-i;
+        if (next!=' ' && next!='(' && next!=u'（' && prev!='/' && prev!=u'→' && prev!=u'←')
+            cost+=prev=='-' ? count/4 : count;
+        if (cost<score) { best=i; score=cost; }
+    }
+    return best;
+}
+
+static int af_grid_measure(u32 widget,unsigned short size[2])
+{
+    return CALL(0x10739c93u,int,u32,unsigned short *)(widget,size) && size[0] && size[1];
+}
+
+static int af_grid_text_fits(u32 widget,const unsigned short size[2])
+{
+    return HALF(widget+0x10)+size[0]<=F2_TEXT_RIGHT && size[1]<=F2_TEXT_HEIGHT;
+}
+
+static int af_wrap_grid_text(u32 widget,unsigned short *wrapped)
+{
     unsigned short size[2]={0};
-    /* The native painter can draw past the rectangle it clears. Measure the
-     * active language and font before painting beside the button grid. */
-    if (CALL(0x10739c93u,int,u32,unsigned short *)(widget,size) &&
-        HALF(widget+0x10)+size[0]>F2_TEXT_RIGHT)
+    if (!af_grid_measure(widget,size)) return 0;
+    if (af_grid_text_fits(widget,size)) return 1;
+
+    /* C 1.70 resolves the localized label and font on the first measurement.
+     * Replace only this widget's rendered run. The original label ID and
+     * resource stay intact, and the native setter rebuilds it on selection. */
+    u32 layout=WORD(widget+0x60);
+    if (!layout) return 0;
+    const unsigned short *text=(const unsigned short *)WORD(layout+0x20);
+    u32 bytes=WORD(layout+0x24),count=bytes/2;
+    if (!text || (bytes&1u) || count>F2_TEXT_UNITS) return 0;
+    u32 split=af_grid_break(text,count);
+    if (!split) return 0;
+    u32 height=size[1];
+    if (text[split]!='\n') {
+        u32 used=0;
+        for (u32 i=0;i<split;++i) wrapped[used++]=text[i];
+        wrapped[used++]='\n';
+        while (split<count && text[split]==' ') ++split;
+        while (split<count) wrapped[used++]=text[split++];
+        WORD(layout+0x70)=(u32)wrapped;
+        WORD(layout+0x28)=used*2;
+        height*=2;
+    }
+
+    /* The stock 40 px line advance is independent of the glyph size. Check
+     * both dimensions again because the painter can outgrow its clear rect. */
+    HALF(widget+0x66)=F2_TEXT_HEIGHT/2;
+    u32 normal=HALF(layout+0xc),pixels=normal;
+    while (pixels && pixels*height>normal*F2_TEXT_HEIGHT) --pixels;
+    for (;pixels>=F2_MIN_FONT_SIZE;--pixels) {
+        HALF(layout+0xc)=HALF(layout+0xe)=pixels;
+        WORD(layout+0xac)=WORD(layout+0xb0)=0; /* Cached text extents. */
+        WORD(layout+0xdc)=0; /* Recompute the run before painting. */
+        if (!af_grid_measure(widget,size)) return 0;
+        if (af_grid_text_fits(widget,size)) return 1;
+    }
+    return 0;
+}
+
+static void af_fit_grid_text(u32 widget,unsigned short *wrapped)
+{
+    if (extra && WORD(widget+0x44) && WORD(widget+0xc)==1 && !af_wrap_grid_text(widget,wrapped))
         CALL(0x106361cdu,void,u32,u32)(widget,extra->overflow_label);
 }
 
 static u32 af_title_draw(u32 widget,u32 predicate)
 {
-    af_fit_grid_text(widget);
+    static unsigned short wrapped[F2_TEXT_UNITS+1];
+    af_fit_grid_text(widget,wrapped);
     return CALL(af_title_native_draw,u32,u32,u32)(widget,predicate);
 }
 
 static u32 af_description_draw(u32 widget,u32 predicate)
 {
+    static unsigned short wrapped[F2_TEXT_UNITS+1];
     u32 label=af_description_label((const u32 *)F2_ROOT);
     if (label && WORD(widget+8)!=label)
         CALL(0x106361cdu,void,u32,u32)(widget,label);
-    af_fit_grid_text(widget);
+    af_fit_grid_text(widget,wrapped);
     return CALL(af_description_native_draw,u32,u32,u32)(widget,predicate);
 }
 
@@ -685,13 +755,16 @@ static void af_prepare_grid(void)
     const u32 *layout=(const u32 *)stock[1];
     const u32 (*widgets)[F2_WIDGET_WORDS]=(const void *)stock[2];
     for (u32 i=0;i<6;++i) root_header[i]=stock[i];
-    /* The native text painter clears the whole widget before drawing. Keep
-     * both text widgets inside the left column where the grid starts higher. */
+    /* Keep the native line centers at y=86 and 138. Each fixed rectangle
+     * clears both lines even when the next selection needs only one. */
     for (u32 i=0;i<F2_ROOT_WIDGET_COUNT;++i) {
         for (u32 j=0;j<F2_WIDGET_WORDS;++j) root_widgets[i][j]=widgets[i][j];
         u32 id=widgets[i][7]>>16;
-        if (id==F2_TITLE_WIDGET || id==F2_DESCRIPTION_WIDGET)
-            root_widgets[i][5]=(widgets[i][5]&0xffff0000u)|F2_TEXT_RIGHT;
+        if (id==F2_TITLE_WIDGET || id==F2_DESCRIPTION_WIDGET) {
+            u32 y=F2_TEXT_TOP+(id==F2_DESCRIPTION_WIDGET ? F2_TEXT_HEIGHT : 0);
+            root_widgets[i][4]=(widgets[i][4]&0xffffu)|(y<<16);
+            root_widgets[i][5]=F2_TEXT_RIGHT|((y+F2_TEXT_HEIGHT)<<16);
+        }
     }
     root_header[2]=(u32)root_widgets;
     root_layout[0]=F2_ROOT_ROWS;

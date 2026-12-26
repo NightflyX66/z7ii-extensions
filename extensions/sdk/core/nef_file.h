@@ -23,6 +23,7 @@ z72_u32 nx_tag_value(unsigned char *nx_scan,unsigned tag,unsigned kind);
 z72_u32 nx_find_note(unsigned char *nx_scan,z72_u32 *file,z72_u32 *where,z72_u32 *bytes,z72_u32 *root_ifd,
                            int *packed_raw);
 void nx_insert(unsigned char *ifd,unsigned tag,z72_u32 size,z72_u32 offset);
+void nx_insert_typed(unsigned char *ifd,unsigned tag,unsigned kind,z72_u32 count_or_size,z72_u32 value);
 int nx_relocate(unsigned char *ifd,z72_u32 first,z72_u32 size,unsigned pointer_tag,
                        unsigned growth);
 void nx_unpack_packed(unsigned short *pixels,const unsigned char *input,unsigned rows);

@@ -4,6 +4,7 @@
 
 #include "features.h"
 #include "dcim_catalog.h"
+#include "photo_grid.h"
 #include "protocol.h"
 
 typedef z72_u32 u32;
@@ -24,7 +25,6 @@ enum { FTP_WT7_UPLOAD_TEXT=0x488, FTP_SELECT_PHOTOS_TEXT=0x166 };
 enum { FTP_PHOTO_PATH_BYTES=32 };
 
 struct ftp_config { char address[24],user[64],password[64],folder[64]; };
-struct ftp_mark_edit { u32 id,selected; };
 struct ftp_status {
     u32 job,local,total,completed,pending,queue_full,cancel,discard;
     u32 auto_enabled,auto_profile,auto_error,auto_count,auto_dropped;
@@ -58,11 +58,10 @@ void ftp_clear_uploads(void);
 u32 ftp_current_job(void);
 u32 ftp_pending(void);
 u32 ftp_marked(u32 id);
-u32 ftp_selection_key(u32 id);
 int ftp_selectable(u32 id);
 int ftp_photo_path(u32 id,char path[FTP_PHOTO_PATH_BYTES]);
 int ftp_toggle_photo(u32 id);
-int ftp_apply_marks(const struct ftp_mark_edit *marks,u32 count);
+int ftp_apply_marks(const struct z72_photo_grid_edit *marks,u32 count);
 void ftp_get_status(struct ftp_status *status);
 extern __attribute__((visibility("hidden"))) const struct z72_photo_capture_events ftp_photo_events;
 
@@ -70,17 +69,6 @@ static inline int ftp_transferring(u32 job)
 {
     return job==FTP_JOB_UPLOAD || job==FTP_JOB_FOLDER_SEND || job==FTP_JOB_AUTO;
 }
-
-int ftp_grid_owned(u32 header);
-int ftp_grid_open(void);
-void ftp_grid_prepare(void);
-void ftp_grid_leave(void);
-void ftp_grid_clear_marks(void);
-int ftp_grid_filter_begin(u32 formats);
-void ftp_grid_filter_end(void);
-extern __attribute__((visibility("hidden"))) const struct z72_playback_client ftp_grid_catalog;
-extern __attribute__((visibility("hidden"))) const struct z72_menu_input_client ftp_grid_input;
-u32 ftp_grid_done(int full);
 
 struct z72_menu_page ftp_keyboard_page(void);
 void ftp_keyboard_prepare(void);

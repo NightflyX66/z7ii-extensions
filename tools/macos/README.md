@@ -31,14 +31,14 @@ Press **⌘1** through **⌘5** to switch tools. Each tab keeps its files, setti
 
 **Modified firmware can brick a camera.** Read the [project warnings and illustrated instructions](../../docs/quick-start.md#english), back up your photos and settings, confirm the camera is a Nikon Z 7II, and fully charge the battery. The Mac prepares files. The camera performs the firmware update.
 
-Check **Setup Menu → Custom firmware version** on the camera first. For `1.70-r5`, go straight to step 2. Host `1.70-r4` can also use the card modules, but photo LUTs and second-processor AF require r5.
+Check **Setup Menu → Custom firmware version** on the camera first. For `1.70-r5`, go straight to step 2. The standard card package requires `1.70-r5`.
 
 1. **Host firmware** — For a first installation or a host upgrade, choose Nikon’s original `Z7_2_0170.bin` and a separate output folder on the Mac. Click **Build Host Firmware**. The app keeps the verification report on the Mac. Use **Copy to Card…** to copy the verified BIN to a camera-formatted card in a reader. Eject it, use the camera’s primary slot, and follow **Setup Menu → Firmware version**. Never interrupt the update. After it finishes, power off and move the update BIN off the card before step 2.
-2. **Card modules** — Click **Copy to Card…** to install the matching `Z72APP.BIN` and `Z72SLV.BIN`. Include `Z72NPCAL.BIN` if you use Flexible Color. Eject the card and insert it with the camera off. Turn it on and check the host, module version and loaded card under **Custom firmware version**. SD takes priority if both cards contain modules.
+2. **Card modules** — Use **Copy to Card…** to install all four BIN files in the root of the same card. [Standard card package instructions](../../docs/quick-start.md#copy-the-module)
 
 Select the top level of a writable exFAT or FAT32 card. Review the volume name and file list before confirming. The app moves existing affected modules to a new `Z7II Backup …` folder on that card and checks SHA-256 after copying. It leaves photos and settings alone. Existing firmware BINs must be moved off the card manually. **Save to Folder…** exports modules locally without replacing existing files.
 
-The app uses the module release in `releases/latest` at build time. The version is shown in the tab. Rebuild after updating the checkout to get newer modules. The app does not include a Nikon firmware package or check for updates online.
+The app bundles the standard card package from `releases/latest` at build time. The version is shown in the tab. Rebuild after updating the checkout to get newer modules. The app does not include a Nikon firmware package or check for updates online.
 
 ## Command line and automation
 
@@ -110,7 +110,7 @@ If Terminal cannot access the original file, choose it in **Camera Update → Ho
 **刷入修改版固件有变砖风险。** 请先备份数据、充满电并阅读[快速开始](../../docs/quick-start.md#简体中文)。正常拍摄无需连接 Mac。
 
 1. **宿主固件**　首次安装或升级宿主时，打开「相机更新」，选择尼康原厂 `Z7_2_0170.bin` 和 Mac 上的另一个输出文件夹。点击「生成宿主固件」，通过校验后点击「复制到存储卡…」，核对目标卡和文件列表。写入后推出存储卡，插入相机主插槽，按「设定菜单 → 固件版本」中的提示操作。升级完成后关机并从卡中移走升级文件。
-2. **卡上模块**　已有 r5 宿主时直接从这一步开始。选择「卡上模块」，将配对的主、副模块复制到同一张卡的根目录。旧模块会移入卡上的备份文件夹。开机后在「设定菜单 → 自定义固件版本」中核对模块版本和加载卡。
+2. **卡上模块**　已有 r5 宿主时直接从这一步开始。使用「复制到存储卡…」将四个 BIN 一起复制到同一张卡的根目录。 [标准包安装说明](../../docs/quick-start.md#复制模块)
 
 无需连接相机即可试用「照片 LUT」。选择 [Identity.cube](Identity.cube) 和一个空文件夹，点击「生成 LUT 文件组」，确认已生成同名的 .LUT 和 .Y3D 文件。
 

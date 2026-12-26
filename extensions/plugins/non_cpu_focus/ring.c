@@ -7,8 +7,7 @@
 
 typedef z72_u32 u32;
 enum {
-    BUTTONS=((1u<<Z72_F2_NATIVE_BUTTONS)-1u) |
-        (((1u<<Z72_F2_NAV_BUTTONS)-1u)<<Z72_F2_UP_BUTTON),
+    BUTTONS=(1u<<Z72_F2_BUTTONS)-1u,
     BUTTON_SHIFT=2, HOLD_MS=600, BADGE_MS=2000, PRESS_HANDLED=2
 };
 static u32 settings,started[Z72_F2_BUTTONS];

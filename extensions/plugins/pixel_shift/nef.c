@@ -2,12 +2,13 @@
 #include "pixel_shift.h"
 #include "nef.h"
 #include "card_read.h"
+#include "photo_capture_state.h"
 
 #define CALL PIXEL_CALL
 
 #include "pixel_shift_nef_note.h"
 
-enum { NX_PATH = 1, NX_OPEN, NX_LAYOUT, NX_MEMORY, NX_APPEND, NX_REOPEN, NX_COMMIT };
+enum { NX_PATH = 1, NX_OPEN, NX_LAYOUT, NX_MEMORY, NX_APPEND, NX_REOPEN, NX_COMMIT, NX_STOPPED };
 static _Alignas(64) unsigned char nx_scan[NX_SCAN_BYTES];
 
 struct nx_reference {
@@ -169,9 +170,11 @@ unsigned pixel_nef_tag(z72_u32 id,z72_u32 group,unsigned frame,unsigned shots)
         result=NX_LAYOUT;
         if (nx_read(file,where,note,bytes) && nx_expand_note(note,bytes,group,frame,shots,packed_raw) &&
             (!compat || nx_compat_directories(file,root,note,offset,&total,&ref))) {
-            result=NX_APPEND;
+            /* No write starts once power-off has begun: the append also rewrites the file's
+             * last partial sector, which holds the end of the raw strip. */
+            result=z72_photo_powering_off() ? NX_STOPPED : NX_APPEND;
             nx_scan[0]=0;
-            if ((end==offset || nx_write(file,end,nx_scan,1)) && nx_write(file,offset,note,total)) result=0;
+            if (result==NX_APPEND && (end==offset || nx_write(file,end,nx_scan,1)) && nx_write(file,offset,note,total)) result=0;
         }
         CALL(0x1034fe7fu,void,void *)(owner);
     }
@@ -182,7 +185,10 @@ unsigned pixel_nef_tag(z72_u32 id,z72_u32 group,unsigned frame,unsigned shots)
     if (!nx_open(file,path)) return NX_REOPEN;
     unsigned ok=file[7]==0 && file[6]==offset+total && nx_reference_matches(file,&ref,ref.original);
     result=NX_REOPEN;
-    if (ok) {
+    /* The commit rewrites a sector of the original directories (sector 0 for 8 and 32
+     * frames): one lost there makes the NEF unreadable. Untagged, it stays a normal photo. */
+    if (ok && z72_photo_powering_off()) result=NX_STOPPED;
+    else if (ok) {
         result=NX_COMMIT;
         if (nx_write_reference(file,&ref,ref.replacement) && nx_reference_matches(file,&ref,ref.replacement)) result=0;
         else nx_write_reference(file,&ref,ref.original);

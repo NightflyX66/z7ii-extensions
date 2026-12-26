@@ -1,0 +1,13 @@
+# Cases of scripts/realdata_regression.sh. Columns (tab separated): case, raw files (space
+# separated; a multi-shot PEF expands to its 4 shots), extra wrap options ("-" = none),
+# expected frames aligned out of 3 for fast, adaptive and handheld, shift_check (1 = aligned
+# frames must match the wrapper's own shift measurement within 0.35 px), status.
+# status: pass = expected to align; known-failure = reproduces a current alignment failure
+# (update the counts when a core change fixes it); negative = not a valid pixel-shift series.
+sony_a7r3	DSC03791.ARW DSC03792.ARW DSC03793.ARW DSC03794.ARW	-	3	3	3	1	pass
+k3_mc	IMGP9855.PEF	-	3	3	3	1	pass
+k3_mc_dark	IMGP9855.PEF	--level-scale 0.8	3	3	3	1	pass
+k3_mc_dark50	IMGP9855.PEF	--level-scale 0.5	3	3	3	1	pass
+k3_nomc	IMGP9856.PEF	-	3	3	3	1	pass
+k3_nomc_blackpad	IMGP9856.PEF	--pad black	3	3	3	1	pass
+k1_drift	IMGP8552.PEF	--order 0,1,2,3 --flip none --search 12	1	2	3	0	negative

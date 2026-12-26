@@ -60,5 +60,5 @@ int z72_setup_menu_can_open(void)
 z72_u32 z72_setup_menu_open(const z72_u32 *header,const z72_u32 *callbacks)
 {
     if (Z72_SWITCH_WORD(ROTATION_PAGE+0x24)) return 1;
-    return z72_setup_menu_show_child(choice_header,header,callbacks);
+    return z72_setup_menu_try_child(choice_header,header,callbacks);
 }

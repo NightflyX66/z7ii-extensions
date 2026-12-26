@@ -20,6 +20,7 @@ void z72_playback_i_publish(void);
 int z72_playback_i_active(void);
 z72_u32 z72_playback_i_choice_address(void);
 z72_u32 z72_playback_i_open(struct z72_menu_page page);
+z72_u32 z72_playback_i_refresh(struct z72_menu_page page);
 void z72_playback_i_back(int empty);
 __attribute__((visibility("hidden"))) z72_u32 z72_playback_i_close(z72_u32 a,z72_u32 b,z72_u32 c,z72_u32 d);
 #endif

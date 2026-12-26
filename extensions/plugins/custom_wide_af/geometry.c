@@ -63,11 +63,10 @@ int wide_af_fit_start(int start,int low,int high)
     return start>high ? high : start;
 }
 
-static void wide_geometry_scale_axis(int steps,int extent,unsigned short *low,
+static void wide_geometry_scale_axis(int steps,int extent,int resized,unsigned short *low,
                                      unsigned short *high,unsigned short *size,
                                      unsigned short *pitch,z72_u32 *count)
 {
-    int resized=wide_af_scaled_extent(*size,steps,extent);
     int start=*low+*size/2-resized/2;
     int end=*high+resized-*size+start-*low;
     if (steps>(int)WIDE_FIXED_MAX) {
@@ -93,14 +92,43 @@ static void wide_geometry_scale_axis(int steps,int extent,unsigned short *low,
     *size=resized;
 }
 
-static void wide_geometry_scale_row(struct wide_geometry_row *out,int width,int height)
+static void wide_geometry_scale_row(struct wide_geometry_row *out,const struct wide_geometry_row *stock,
+                                    int width,int height)
 {
     if (!wide_geometry_row_valid(out)) return;
     const unsigned short *frame=(const unsigned short *)WIDE_GEOMETRY_FRAME;
-    wide_geometry_scale_axis(width,frame[0],&out->limits.left,&out->limits.right,
+    /* Profile 3 is the small area. Only borrow its extents: the subject
+     * request remains profile 4, including its center grid and cursor range. */
+    const struct wide_geometry_row *small=stock-WIDE_GEOMETRY_PROFILES;
+    int w=width==WIDE_SMALL_SIZE ? small->width : wide_af_scaled_extent(out->width,width,frame[0]);
+    int h=width==WIDE_SMALL_SIZE ? small->height : wide_af_scaled_extent(out->height,height,frame[1]);
+    wide_geometry_scale_axis(width,frame[0],w,&out->limits.left,&out->limits.right,
                              &out->width,&out->pitch_x,&out->columns);
-    wide_geometry_scale_axis(height,frame[1],&out->limits.top,&out->limits.bottom,
+    wide_geometry_scale_axis(height,frame[1],h,&out->limits.top,&out->limits.bottom,
                              &out->height,&out->pitch_y,&out->rows);
+}
+
+static int scaled_pixels(unsigned pixels,unsigned small,unsigned large)
+{
+    unsigned value=pixels*small+large/2;
+    __asm__ (".arch_extension idiv\n\tudiv %0,%1,%2" : "=r"(value) : "r"(value),"r"(large));
+    return value;
+}
+
+int wide_small_display_size(int width,int height,short *w,short *h)
+{
+    u32 p=Z72_DISPLAY_BYTE(WIDE_GEOMETRY_PROFILE);
+    if (p>=WIDE_GEOMETRY_PROFILES) return 0;
+    const volatile struct wide_geometry_row *live=(const volatile struct wide_geometry_row *)WIDE_GEOMETRY_LIVE+p;
+    for (u32 bank=0;bank<WIDE_GEOMETRY_BANKS;++bank) {
+        const struct wide_geometry_row *large=&wide_geometry_stock[bank][WIDE_GEOMETRY_FIRST+p];
+        const struct wide_geometry_row *small=large-WIDE_GEOMETRY_PROFILES;
+        if (!large->width || !large->height || live->width!=small->width || live->height!=small->height) continue;
+        *w=scaled_pixels(width,small->width,large->width);
+        *h=scaled_pixels(height,small->height,large->height);
+        return *w>=4 && *h>=4;
+    }
+    return 0;
 }
 
 static z72_u32 wide_geometry_match(const volatile struct wide_geometry_row *a,
@@ -209,7 +237,7 @@ static z72_u32 wide_geometry_apply(z72_u32 width,z72_u32 height)
     for (z72_u32 p=0;p<WIDE_GEOMETRY_PROFILES;++p) {
         if (!stock[p] || !wide_geometry_row_valid(stock[p])) continue;
         struct wide_geometry_row next=*stock[p];
-        wide_geometry_scale_row(&next,width,height);
+        wide_geometry_scale_row(&next,stock[p],width,height);
         if (p==active_profile) wide_geometry_update_cache(before[p],&next);
         wide_geometry_update_live(&live[p],&next);
     }
@@ -221,7 +249,7 @@ static z72_u32 wide_geometry_apply(z72_u32 width,z72_u32 height)
                 copy,wide_geometry_stock[bank],sizeof(wide_geometry_shadow[next_copy][bank]));
             for (z72_u32 p=0;p<WIDE_GEOMETRY_PROFILES;++p) {
                 z72_u32 index=WIDE_GEOMETRY_FIRST+p;
-                wide_geometry_scale_row(&copy[index],width,height);
+                wide_geometry_scale_row(&copy[index],&wide_geometry_stock[bank][index],width,height);
             }
             __asm__ volatile("dmb sy" ::: "memory");
             WORD(wide_geometry_slots[bank])=(z72_u32)copy;
@@ -240,6 +268,14 @@ done:
 
 z72_u32 wide_geometry_set(z72_u32 width_steps,z72_u32 height_steps)
 {
+    if (width_steps==WIDE_SMALL_SIZE && !height_steps) {
+        for (u32 bank=0;bank<WIDE_GEOMETRY_BANKS;++bank)
+            for (u32 p=0;p<WIDE_GEOMETRY_PROFILES;++p) {
+                const struct wide_geometry_row *large=&wide_geometry_stock[bank][WIDE_GEOMETRY_FIRST+p];
+                if (wide_geometry_row_valid(large) && !wide_geometry_row_valid(large-WIDE_GEOMETRY_PROFILES)) return 1;
+            }
+        return wide_geometry_apply(width_steps,height_steps);
+    }
     if (width_steps<WIDE_MIN || width_steps>WIDE_MAX ||
         height_steps<WIDE_MIN || height_steps>WIDE_MAX) return 1;
     return wide_geometry_apply(width_steps,height_steps);

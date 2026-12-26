@@ -30,10 +30,10 @@ jobs:
 
       - uses: actions/download-artifact@v8
         with:
-          name: z72-card-modules
-          path: ${{ runner.temp }}/z72-card-modules
+          name: z72-card-package
+          path: ${{ runner.temp }}/z72-card-package
 
-      - name: Read the latest version and package release folders
+      - name: Read the latest version and package the card release
         id: package
         shell: bash
         run: |
@@ -57,10 +57,6 @@ jobs:
           body = re.split(r"^#{1,2}[ \t]+", changelog[heading.end():], maxsplit=1, flags=re.MULTILINE)[0]
           if not body.strip():
               raise SystemExit(f"Version.md has no release notes for {version}.")
-          package_version = Path("releases/latest/VERSION").read_text(encoding="utf-8-sig").strip()
-          if version != package_version:
-              raise SystemExit(f"Version.md ({version}) differs from releases/latest/VERSION ({package_version}).")
-
           header = Path("extensions/sdk/core/version.h").read_text(encoding="utf-8-sig")
           module_version = re.search(r'^#define\s+Z72_MODULE_VERSION\s+"([^"]+)"', header, re.MULTILINE)
           if not module_version or module_version[1] != version:
@@ -72,26 +68,20 @@ jobs:
           PY
           )
 
+          stage="$RUNNER_TEMP/z72-card-package"
+          cmp NOTICE "$stage/NOTICE"
+          test "$(cat "$stage/VERSION")" = "$version"
           mkdir -p "$RUNNER_TEMP/release-assets"
-          for folder in releases/*/; do
-            folder=${folder%/}
-            archive="$RUNNER_TEMP/release-assets/z7ii-extensions-$version-${folder##*/}.zip"
-            if [[ "$folder" == releases/latest ]]; then
-              stage="$RUNNER_TEMP/release-latest"
-              mkdir -p "$stage"
-              git -c core.autocrlf=false archive --format=tar "HEAD:$folder" | tar -xf - -C "$stage"
-              install -m 644 "$RUNNER_TEMP/z72-card-modules/"{Z72APP.BIN,Z72SLV.BIN} "$stage/"
-              (
-                cd "$stage"
-                sed -i -E '/  Z72(APP|SLV)\.BIN$/d' SHA256SUMS
-                sha256sum Z72APP.BIN Z72SLV.BIN >> SHA256SUMS
-                sha256sum -c SHA256SUMS
-                python3 -m zipfile -c "$archive" .
-              )
-            else
-              git -c core.autocrlf=false archive --format=zip --output="$archive" "HEAD:$folder"
-            fi
-          done
+          archive="$RUNNER_TEMP/release-assets/z7ii-extensions-$version-latest.zip"
+          (
+            cd "$stage"
+            for image in Z72APP.BIN Z72MAIN.BIN Z72SLV.BIN Z72SMAIN.BIN; do
+              test -s "$image"
+              awk -v image="$image" '$2 == image { present = 1 } END { exit !present }' SHA256SUMS
+            done
+            sha256sum --strict -c SHA256SUMS
+            python3 -m zipfile -c "$archive" .
+          )
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
       - name: Publish GitHub Release
@@ -105,7 +95,7 @@ jobs:
             if [[ "$(jq -r .isDraft <<< "$release")" == false ]]; then
               contents="repos/$GITHUB_REPOSITORY/contents/releases"
               tagged_tools=$(gh api --method GET "$contents" -f ref="$RELEASE_VERSION" \
-                --jq '.[] | select(.type == "file" and (.name | endswith(".exe"))) | .name')
+                --jq '.[] | select(.type == "file" and (.name | (endswith(".exe") or . == "z7ii-pixelshift-windows-x64.zip"))) | .name')
               missing=()
               while IFS= read -r name; do
                 if [[ -z "$name" ]] || jq -e --arg name "$name" '.assets | any(.name == $name)' <<< "$release" >/dev/null; then
@@ -134,7 +124,7 @@ jobs:
           fi
 
           shopt -s nullglob
-          tools=(releases/*.exe)
+          tools=(releases/*.exe releases/z7ii-pixelshift-*.zip)
           gh release upload "$RELEASE_VERSION" "$RUNNER_TEMP"/release-assets/*.zip "${tools[@]}" --clobber
           gh release edit "$RELEASE_VERSION" --draft=false --target "$GITHUB_SHA" \
             --title "$RELEASE_VERSION" --notes-file "$notes" \

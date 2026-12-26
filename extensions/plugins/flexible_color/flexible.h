@@ -85,6 +85,7 @@ void cloud_install_menu(void);
 void cloud_install_shooting_menu(void);
 u32 cloud_shooting_profile(void);
 char *cloud_slot_label(char *label,u32 index);
+void cloud_start_photo_init(void);
 void cloud_before_live_update(void);
 void cloud_restore_selection(void);
 struct z72_diagnostic_log;

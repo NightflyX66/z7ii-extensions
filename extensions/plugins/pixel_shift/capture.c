@@ -8,6 +8,7 @@
 #include "nef.h"
 #include "native_task.h"
 #include "status_icons.h"
+#include "feature_labels.h"
 
 #define WORD PIXEL_WORD
 #define BYTE PIXEL_BYTE
@@ -30,6 +31,9 @@ enum {
     PIXEL_SPLIT_CLOSED=PIXEL_SPLIT_NEF_CLOSED|PIXEL_SPLIT_JPEG_CLOSED
 };
 enum { PIXEL_ROUTE_SINGLE=1, PIXEL_ROUTE_SPLIT_A, PIXEL_ROUTE_SPLIT_B };
+
+/* A sensor position is sent up to three times before the series stops. */
+enum { PIXEL_POSITION_TRIES=3 };
 
 static const unsigned char pixel_delays[]={0,1,2,3,5,10};
 static const unsigned char pixel_gaps[]={0,1,2,3,5,10,0};
@@ -136,7 +140,7 @@ static int pixel_shutter_event(z72_u32 callback)
     if (calibrate) {
         PIXEL_STORE(pixel_cal_status[pixel_cal_index(calibrate)],PIXEL_CAL_RUNNING);
         PIXEL_STORE(pixel_cal_hud_text,PIXEL_HUD_PREPARE);
-    }
+    } else PIXEL_STORE(pixel_cal_hud_text,0);
     pixel_pressed_at=pixel_tick();
     pixel_count=calibrate ? calibrate : 4u<<pixel_setting(PIXEL_COUNT);
     pixel_delay=pixel_delays[pixel_setting(PIXEL_DELAY)];
@@ -400,18 +404,25 @@ static int pixel_capture_grid(struct d2_settings *saved,unsigned count,z72_u32 *
         payload[2]=(unsigned short)x>>8;
         payload[3]=(unsigned char)y;
         payload[4]=(unsigned short)y>>8;
-        stage=PIXEL_CAL_SEND_D7;
-        result=send_position(&command,saved);
-        /* Both guards fail before the command reaches the dispatcher. */
-        if (round && (result==0x100u || result==0x104u) &&
-            pixel_wait_between_frames(saved,1,0)) result=send_position(&command,saved);
-        if (may_have_applied(result)) {
-            position_issued=1;
-            if (round) round->commanded|=1ull<<i;
+        int in_place=0;
+        for (unsigned tries=round ? 1 : PIXEL_POSITION_TRIES;;) {
+            stage=PIXEL_CAL_SEND_D7;
+            result=send_position(&command,saved);
+            /* Both guards fail before the command reaches the dispatcher. */
+            if ((result==0x100u || result==0x104u) &&
+                pixel_wait_between_frames(saved,round!=0,0)) result=send_position(&command,saved);
+            if (may_have_applied(result)) {
+                position_issued=1;
+                if (round) round->commanded|=1ull<<i;
+            }
+            if (result) break;
+            stage=PIXEL_CAL_WAIT_D7;
+            in_place=wait_position(i ? &center : 0,-4*(int)x,-4*(int)y,i ? 0 : &center);
+            /* The target is absolute, so sending it again cannot add up. Wait for an idle
+             * bus and a settled sensor first. A read still pending ends the series. */
+            if (in_place || !--tries || !pixel_wait_between_frames(saved,0,&result)) break;
         }
-        if (result) break;
-        stage=PIXEL_CAL_WAIT_D7;
-        if (!wait_position(i ? &center : 0,-4*(int)x,-4*(int)y,i ? 0 : &center)) break;
+        if (!in_place) break;
         frame_started=pixel_tick();
         stage=PIXEL_CAL_RELEASE;
         if (!pixel_take_frame()) break;
@@ -422,6 +433,9 @@ static int pixel_capture_grid(struct d2_settings *saved,unsigned count,z72_u32 *
         ids[i]=id;
         if (round) round->times[i]=frame_started;
     }
+    if (!round && i<count && !pixel_cancelled())
+        pixel_series_failed(stage==PIXEL_CAL_WAIT_FRAME ? PIXEL_SERIES_CAMERA_TEXT :
+                            stage<=PIXEL_CAL_WAIT_D7 ? PIXEL_SERIES_SENSOR_TEXT : PIXEL_SERIES_FILE_TEXT,i+1,count);
     if (round && i<count) {
         round->failed_shot=i+1;
         round->capture_stage=stage;
@@ -453,13 +467,17 @@ static int pixel_capture_series(struct d2_settings *saved)
     unsigned columns=count==PIXEL_COLUMN_ORDER_SHOTS;
     struct pixel_cal_target points[PIXEL_MAX_SHOTS];
     int calibrated=pixel_cal_load(count,points);
-    int captured=pixel_capture_grid(saved,count,ids,0,calibrated ? points : 0);
+    ids[count-1]=0;
+    int complete=pixel_capture_grid(saved,count,ids,0,calibrated ? points : 0);
     pixel_settings_restore_vr();
-    if (!captured) return 0;
-    z72_u32 group=(ids[0]&0x3fffffe0u)|2u;
-    for (unsigned i=0;i<count;++i)
-        if (pixel_nef_tag(ids[i],group,pixel_grid_index(i,columns)+1u,count)) return 0;
-    return 1;
+    if (complete) {
+        z72_u32 group=(ids[0]&0x3fffffe0u)|2u;
+        for (unsigned i=0;complete && i<count;++i)
+            complete=!pixel_nef_tag(ids[i],group,pixel_grid_index(i,columns)+1u,count);
+    }
+    /* Every picture is on the card, but the merge list needs the group tags. */
+    if (!complete && ids[count-1]) pixel_series_failed(PIXEL_SERIES_GROUP_TEXT,count,count);
+    return complete;
 }
 
 static int pixel_cal_capture_round(struct d2_settings *saved,struct pixel_cal_round *round,
@@ -521,7 +539,10 @@ static int pixel_capture_with_review_deferred(struct d2_settings *saved,struct p
     int review=configured && CALL(0x10632663u,z72_u32,void)();
     z72_u32 original=configured;
     if (configured>2 || !__atomic_compare_exchange_n(&WORD(PIXEL_REVIEW_CACHE),&original,0,0,
-                                                       __ATOMIC_ACQ_REL,__ATOMIC_ACQUIRE)) return 0;
+                                                       __ATOMIC_ACQ_REL,__ATOMIC_ACQUIRE)) {
+        pixel_series_failed(PIXEL_SERIES_START_TEXT,0,0);
+        return 0;
+    }
 
     unsigned cal_status=PIXEL_CAL_NONE;
     if (calibrate) cal_status=pixel_cal_run(saved,points,calibrate);
@@ -560,9 +581,11 @@ static void pixel_worker(void *arg)
             pixel_cal_refreshed=pixel_tick()-PIXEL_DISPLAY_REFRESH_MS;
             CALL(0x10361035u,void,void *,z72_u32)(pixel_cal_rounds,sizeof(pixel_cal_rounds));
         }
-        int complete=pixel_wait_capture(pixel_pressed_at,pixel_delay*1000u) && pixel_settings_prepare() &&
-            wait_baseline(&saved) && pixel_capture_ready(1) &&
-            pixel_capture_with_review_deferred(&saved,points,calibrate);
+        pixel_series_failure=0;
+        int ready=pixel_wait_capture(pixel_pressed_at,pixel_delay*1000u) && pixel_settings_prepare() &&
+            wait_baseline(&saved) && pixel_capture_ready(1);
+        if (!ready && !pixel_cancelled()) pixel_series_failed(PIXEL_SERIES_START_TEXT,0,0);
+        int complete=ready && pixel_capture_with_review_deferred(&saved,points,calibrate);
         int restored=pixel_settings_restore();
         if (calibrate) {
             unsigned mode=pixel_cal_index(calibrate);
@@ -583,7 +606,11 @@ static void pixel_worker(void *arg)
             PIXEL_STORE(pixel_state,PIXEL_IDLE);
             continue;
         }
-        if (!restored) complete=0;
+        if (!restored) {
+            complete=0;
+            pixel_series_failed(PIXEL_CAL_RESTORE_TEXT,0,0);
+        }
+        pixel_series_hud_finish();
         pixel_finish_single();
         PIXEL_STORE(pixel_state,complete ? PIXEL_REVIEW_READY : PIXEL_IDLE);
     }
@@ -738,7 +765,8 @@ static const struct z72_icon_resource status_images[]={
     {0,sizeof(status_pixel_32),{0,0},status_pixel_32},
 };
 static const struct z72_menu_resources status_resources={
-    .icons=sizeof(status_images)/sizeof(*status_images),.images=status_images,.bind=bind_status_icon
+    .icons=sizeof(status_images)/sizeof(*status_images),.images=status_images,.bind=bind_status_icon,
+    .dynamic=&pixel_series_label
 };
 
 __attribute__((visibility("hidden"))) const struct z72_feature z72_pixel_shift={

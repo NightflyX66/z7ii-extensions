@@ -4,6 +4,8 @@ v0.38.0 在照片模式的「自定义设定菜单 → f2 自定义控制」中�
 
 ## 使用方法
 
+总览左侧的按钮名称和功能说明过长时会自动换成两行。切换按钮时，原来的两行文字会一起清除，右侧图标保持完整。
+
 1. 在照片 f2 总览选中一颗按键，按 OK 打开分配页。
 2. 在「按下」中可以选择 AF-ON、曝光锁定或播放等功能。在「按住转拨盘」中可以选择白平衡、对焦模式／AF 区域模式等功能。每颗按键单独保存一项分配。
 3. 按 OK 保存并返回 f2 总览，焦点停在刚设置的按键。缩放、评级和同步释放会先打开参数页，确认参数后返回总览。取消保留原分配。
@@ -16,6 +18,8 @@ v0.38.0 在照片模式的「自定义设定菜单 → f2 自定义控制」中�
 Fn1、Fn2、AF-ON、辅助选择器中央、录像键、四个方向按钮和 OK 可在「按下」中分配「屏幕截图」。 [屏幕截图](screen-capture.md)
 
 从 v0.43.0 起，这些按键也可在「按下」中分配「切换对焦旋向（长按）」。使用非 CPU 镜头正常取景时，按住约 0.6 秒即可切换旋向。 [非 CPU 镜头合焦辅助](non-cpu-focus-assist.md#v0430)
+
+从 v0.44.0 起，照片 f2 中可单独分配按下动作的 13 个机身按键都支持此动作。原厂按键包括 Fn1、Fn2、AF-ON、副选择器中央和录像键。扩展按键包括删除键、播放键、释放模式键、多重选择器的四个方向键和 OK 键。
 
 v0.43.0 在「按下」中新增「方向键（上／下／左／右）」。例如可把 Fn1 分配为「方向键（左）」。在宽区域 AF（L）和自定义 C1／C2 中，这些分配跟随「宽区域主体切换」开关，可移动对焦区域或切换主体。 [多主体识别框与宽区域主体切换](subject-af-multiple-boxes.md)
 
@@ -41,6 +45,8 @@ v0.38.0 的 Z 7 II 实机截图。两张图分别选中 OK 和上方向按钮，
 
 v0.38.0 adds the four multi-selector directions and the OK button to **Custom Settings Menu → f2 Custom controls** in photo mode. The tiles show each button's current assignment, and the camera diagram highlights the selected control in yellow. The playback, release mode, and delete buttons have been assignable since v0.33.0.
 
+Long button names and assignments wrap onto two lines in the left column. Selecting another button clears both lines and leaves the icons on the right intact.
+
 1. Select a button and press **OK** to open its assignment page. The **Press** and **Hold + turn command dials** sections contain the original Fn1/Fn2 options. Each button stores one assignment.
 2. Press **OK** to save and return to the f2 overview with the same button selected. Zoom, rating, and synchronized release open an options page first. Confirm the parameter to save or go back to keep the current assignment.
 3. Use **Default function** to restore the button's original behavior. Multi-selector and OK assignments apply in photo live view. These controls continue to navigate menus and playback.
@@ -51,6 +57,8 @@ Fn1, Fn2, AF-ON, the sub-selector center, the movie-record button, the four mult
 
 Starting with v0.43.0, these controls can also be assigned **Toggle focus direction (hold)** under **Press**. Hold the assigned control for about 0.6 seconds in normal live view with a non-CPU lens to switch directions. [Non-CPU lens focus assist](non-cpu-focus-assist.md#english)
 
+Starting with v0.44.0, all 13 body buttons with individual press assignments in photo f2 support this action. The five stock assignments are Fn1, Fn2, AF-ON, sub-selector center, and Movie record. The eight extension assignments are Delete, Playback, Release mode, the four multi-selector directions, and OK.
+
 v0.43.0 adds **Direction key (up/down/left/right)** under **Press**. For example, assign **Direction key (left)** to Fn1. In Wide-area AF (L), C1, and C2, these assignments move the focus area or select a subject according to **Wide-area subject switching**. [Multiple subject detection boxes](subject-af-multiple-boxes.md#english)
 
 Assignments are saved on the card that loaded the module. Native assignments for the multi-selector and OK use `NAVKEYS.CFG`. Native assignments for the playback, release mode, and delete buttons use `FNKEYS.CFG`. Playback and release mode shortcuts use `F2KEYS.CFG`. Existing assignments carry over. [On-camera screenshots](#实机照片)
@@ -58,6 +66,18 @@ Assignments are saved on the card that loaded the module. Native assignments for
 Starting with v0.33.1, you can keep your photo f2 assignments and turn on [Extended shutter speeds (mode M)](movie-slow-shutter.md#v0331) after entering live view.
 
 ## 版本更新 / Version history
+
+### v0.45.0
+
+- 照片 f2 总览的长文字可在左栏分两行显示。已在 Z 7 II 上验证切换长短文字时的重绘，ARM 回放覆盖 36 种语言。 [PR #53](https://github.com/JKWTCN/z7ii-extensions/pull/53)
+- Long labels in the photo f2 overview can now use two lines. Redrawing long and short labels was verified on a Z 7 II. ARM replay covered 36 languages.
+
+### v0.44.0
+
+- 「切换对焦旋向（长按）」支持照片 f2 中可分配按下动作的全部 13 个机身按键，涵盖 5 个原厂按键和 8 个扩展按键。删除键、播放键和释放模式键已通过 Z 7 II 实机验证。 [#33](https://github.com/JKWTCN/z7ii-extensions/issues/33)
+- 补全简体中文「方向键（上／下／左／右）」的「键」字。
+- **Toggle focus direction (hold)** is available for all 13 body buttons with individual press assignments in photo f2, covering five stock and eight extension assignments. Delete, Playback, and Release mode were verified on a Z 7 II. [#33](https://github.com/JKWTCN/z7ii-extensions/issues/33)
+- Restored the missing character in the Simplified Chinese labels for the four direction assignments.
 
 ### v0.43.0
 

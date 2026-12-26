@@ -8,14 +8,14 @@
 typedef z72_u32 u32;
 enum {
     MOVIE_HEADER=0xb1852724u, MOVIE_PAGE=0xb2bb9d88u,
-    STOCK_ROWS=29, INSERT_ROW=7,
+    STOCK_ROWS=29, EXTRA_ROWS=8, INSERT_ROW=7,
     ROOT_EVENTS=58, FIRST_ROW_ID=0x3270u
 };
 
 /* The root rows and event maps live until power-off. */
 static struct {
-    u32 rows[STOCK_ROWS+Z72_FEATURE_COUNT][7],maps[STOCK_ROWS+Z72_FEATURE_COUNT];
-    u32 events[Z72_FEATURE_COUNT][ROOT_EVENTS+Z72_HELP_EXTRA_EVENTS][4];
+    u32 rows[STOCK_ROWS+EXTRA_ROWS][7],maps[STOCK_ROWS+EXTRA_ROWS];
+    u32 events[EXTRA_ROWS][ROOT_EVENTS+Z72_HELP_EXTRA_EVENTS][4];
     u32 leading,added;
 } movie;
 
@@ -33,6 +33,7 @@ int z72_movie_menu_prepare(struct z72_menu_page *first)
     movie.leading=leading;
     movie.added=leading+trailing;
     if (!movie.added) return 1;
+    if (movie.added>EXTRA_ROWS) return 0;
     const u32 *root=(const u32 *)MOVIE_HEADER;
     if (Z72_SWITCH_WORD(MOVIE_PAGE)!=0xfd0002u || Z72_SWITCH_WORD(MOVIE_PAGE+0x28)!=MOVIE_HEADER ||
         root[3]!=0x11766f68u || root[4]!=0x1178a3acu || root[5]!=0x8001du ||

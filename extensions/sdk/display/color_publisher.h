@@ -19,6 +19,7 @@ z72_u32 z72_color_publisher_forward(z72_u32 handle,const z72_u32 *root,z72_u32 a
 void z72_color_publisher_rgb(z72_u32 handle,const z72_u32 *pointers,const void *matrix);
 int z72_color_photo_mode(void);
 int z72_color_photo_ready(void);
+int z72_color_photo_setup_ready(void);
 int z72_color_live_target(z72_u32 handle);
 
 /* The photo graph's producer is shared with Flexible Color's boot rebuild. */

@@ -1,0 +1,18 @@
+{
+  "about": [
+    "Test fixture for test_lens (made-up lenses and coefficients, not real calibration data).",
+    "Built into the build directory as ps_lens_fixture_db.h by CMake; never shipped."
+  ],
+  "lenses": [
+    {
+      "make": "Test", "model": "Test 20mm f/1.8 full", "match": ["Test 20mm f/1.8 full"],
+      "lens_id": 0, "lens_id_shared": false, "spec": ["20/1", "20/1", "18/10", "18/10"],
+      "constant_serials": [], "lensfun_model": "Test 20mm f/1.8 full"
+    },
+    {
+      "make": "Test", "model": "Test 50mm f/2 linear", "match": ["Test 50mm f/2 linear"],
+      "lens_id": 0, "lens_id_shared": false, "spec": ["50/1", "50/1", "2/1", "2/1"],
+      "constant_serials": [], "lensfun_model": "Test 50mm f/2 linear"
+    }
+  ]
+}

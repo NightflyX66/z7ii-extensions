@@ -2,33 +2,55 @@
 
 ## 中文
 
-1. 在照片 AF-S 或 AF-C 下，选择「照片拍摄菜单 → [AF 主体识别选项](af-detection.md) → 鸟类」，再在「AF 区域模式」中选择自动区域 AF 或宽区域 AF（L、C1 或 C2）。
-2. 自动区域会在取景画面内搜索鸟类。宽区域只在红色区域框内搜索。要独立调节宽高，在「照片拍摄菜单 → 自定义宽区域 AF」中配置 C1 或 C2。
-3. 取景时出现黄色识别框，按 **AF-ON** 对鸟类目标对焦。AF-S 单次对焦，AF-C 连续对焦。也可以在 f2「自定义控制」里将所需 AF 区域分配给现有的 AF 区域快捷键。
+1. 在照片模式选择 **AF-S** 或 **AF-C**。打开 **i 菜单 → [AF 区域模式](photo-af-area.md)**，上排选自动区域或宽区域 S、L、C1、C2，下排选鸟类，按 OK 确认。
+2. 自动区域会在取景画面内搜索鸟类。宽区域只在红色区域框内搜索。要独立调节宽高，在「照片拍摄菜单 → 自定义宽区域 AF」中配置 C1 或 C2，将「主体识别」设为「鸟类」，再调节「对焦区域大小」。
+3. 取景时出现黄色识别框，按 **AF-ON** 对鸟类目标对焦。AF-S 单次对焦，AF-C 连续对焦。也可以在 f2「自定义控制」里将鸟类 AF 区域分配给现有的 AF 区域快捷键。
 
 鸟类 AF 先寻找鸟身和鸟头，再在鸟头附近定位眼睛。眼点置信度不足或超出对焦区域时沿用鸟头位置。识别框随取景更新，跟丢后重新搜索。目标过小、被遮挡或移出宽区域时，识别框可能消失。
 
-主体选项保存在 `AFDETECT.CFG`。首次运行时可从旧的 `BIRDDEV.CFG` 恢复选择。
+独立鸟类区域保存在模块加载卡上的 `EXTENSIONS/BIRDDEV.CFG`。C1／C2 的尺寸和主体保存在 `EXTENSIONS/WIDEAF.CFG`，f2 分配保存在 `EXTENSIONS/AFAREA.CFG`。
 
 ## English
 
-1. In photo AF-S or AF-C, choose **Photo Shooting Menu → [AF Detection options](af-detection.md#english) → Birds**. Select **Auto-area AF** or **Wide-area AF (L, C1 or C2)** under **AF-area mode**.
-2. Auto-area AF searches the live view for birds. Wide-area AF searches within the red area. To set the width and height independently, open **Photo Shooting Menu → Custom wide-area AF**, and choose C1 or C2.
-3. The yellow detection box appears in live view. Press **AF-ON** to focus on the detected bird. AF-S focuses once and AF-C focuses continuously. You can also assign the desired areas to the existing AF-area shortcuts under f2 **Custom controls**.
+1. In photo mode, select **AF-S** or **AF-C**. Open **i menu → [AF-area mode](photo-af-area.md#english)**. Select Auto-area or Wide-area S, L, C1 or C2 in the top row, select Birds in the bottom row and press OK.
+2. Auto-area AF searches the live view for birds. Wide-area AF searches within the red area. To set the width and height independently, open **Photo Shooting Menu → Custom wide-area AF**, choose C1 or C2, set **Subject detection** to **Birds**, and adjust **Focus area size**.
+3. The yellow detection box appears in live view. Press **AF-ON** to focus on the detected bird. AF-S focuses once and AF-C focuses continuously. You can also assign the bird AF areas to the existing AF-area shortcuts under f2 **Custom controls**.
 
 Bird AF finds the body and head, then looks for an eye near the head. It keeps the head position when the eye confidence is low or the eye falls outside the focus area. The box follows the target in live view, and the camera resumes searching if it loses the target. Small, obscured, or out-of-area targets may lose the box.
 
-The shared subject is saved in `AFDETECT.CFG`. The module can import a matching legacy selection from `BIRDDEV.CFG`.
+The dedicated bird AF area is saved in `EXTENSIONS/BIRDDEV.CFG` on the module card. C1/C2 dimensions and subject choices use `EXTENSIONS/WIDEAF.CFG`. f2 mappings use `EXTENSIONS/AFAREA.CFG`.
 
 ## 训练 / Training
 
 鸟身、鸟头、小鸟与鸟眼的公开数据训练流程，包含小目标缩放合成与定点回放。 Public-data training for bird bodies, heads, small birds, and eyes. [训练指南 / Training guide](af-model-training.md)
 
+## v0.45.0
+
+[PR #58](https://github.com/JKWTCN/z7ii-extensions/pull/58) 改进了鸟头跟随和眼点定位，无需额外开启。完整检测找到鸟头后，下一帧会先在预测位置附近查找鸟头和眼睛。置信度不足时，同一帧立即恢复完整检测。局部检测成功后，下一帧仍会做完整检测，避免长时间沿用旧位置。
+
+局部图像通过双线性插值缩放至 48 × 48 像素。切换识别模式、改变搜索区域或副核收到的两帧采集时间相隔超过 150 ms 时，模块会重置跟随状态。
+
+After a full detection locates the bird’s head, Bird AF checks the predicted head and eye region first on the next frame. Low confidence triggers a full search on that same frame. A successful local check is always followed by a full search on the next frame. No extra setting is needed.
+
+The detector uses bilinear interpolation to resize the crop to 48 × 48 pixels. Tracking resets when the detection mode or search region changes, or when the capture timestamps of successive frames sent to the second processor are more than 150 ms apart.
+
+### 正式参数与实机记录 / Release settings and camera results
+
+| 调度参数 / Scheduling interval | v0.45.0 |
+| --- | ---: |
+| 常规采集 / Regular capture | 65 ms |
+| 鸟类搜索 / Bird search | 32 ms |
+| 主核轮询副核结果 / Companion reply polling | 5 ms |
+
+Z 7 II 实机验证通过。采用上述参数时，305 次副核请求平均往返 31.16 ms，最长 55 ms，未记录超时或主核回退。向相机 AF 提交了 83 次眼点。调度间隔和往返耗时都不能直接表示镜头合焦时间，实际清晰度请放大照片检查。
+
+Verified on a Z 7 II. With these settings, 305 companion requests averaged 31.16 ms per round trip and peaked at 55 ms. There were no timeouts or local fallbacks. The module submitted 83 eye points to camera AF. Lens focus time and image sharpness require separate checks.
+
 ## v0.43.0
 
-鸟类 AF 改用两阶段纯整数模型，在同一帧先寻找鸟身、鸟头和小鸟，再在候选区域内定位可见鸟眼。模型按当前帧复核候选。在 `1.70-r5` 上，副 EXPEED 6 完成两阶段推理并回传眼点，主模块将符合条件的候选交给相机 AF。请把配对的 `Z72APP.BIN` 和 `Z72SLV.BIN` 放在同一张卡的根目录。没有可用副模块时，由主模块本地推理。
+鸟类 AF 改用两阶段纯整数模型，在同一帧先寻找鸟身、鸟头和小鸟，再在候选区域内定位可见鸟眼。模型按当前帧复核候选。在 `1.70-r5` 上，副 EXPEED 6 完成两阶段推理并回传眼点，主模块将符合条件的候选交给相机 AF。请按[安装说明](quick-start.md#复制模块)在同一卡根目录更新四个 BIN。没有可用副模块时，由主模块本地推理。
 
-Bird AF uses a two-stage integer model to locate the body, head, or small bird and refine the visible eye in the same frame. On host `1.70-r5`, the second EXPEED 6 runs both stages and returns the eye point. The main module submits eligible candidates to camera AF. Place the matching `Z72APP.BIN` and `Z72SLV.BIN` files in the root of the same card. The main module runs inference locally when the companion is unavailable.
+Bird AF uses a two-stage integer model to locate the body, head, or small bird and refine the visible eye in the same frame. On host `1.70-r5`, the second EXPEED 6 runs both stages and returns the eye point. The main module submits eligible candidates to camera AF. Follow the [installation guide](quick-start.md#copy-the-module) to copy all four BIN files to the root of the same card. The main module runs inference locally when the companion is unavailable.
 
 Z 7 II 真机日志在 `[bird_eye]` 显示 `model=bird_twostage`，记录了 717 次副核往返，平均 34.51 ms，最长 83 ms，零超时。这里的耗时包含主、副核通信。
 
@@ -182,9 +204,9 @@ For the eye-distance row, v0.35.0 used the subject center because it had no sepa
 
 ## v0.32.0 双 EXPEED 6 / Dual EXPEED 6
 
-使用 `1.70-r5` 宿主时，将配对的 `Z72APP.BIN` 和 `Z72SLV.BIN` 放在同一张卡的根目录。副 E6 按当前 AF 模式执行鸟身和鸟头、飞机或车辆检测。主 E6 负责鸟眼定位、取帧、跟踪、显示和提交原厂 AF。使用 `1.70-r4` 或仅加载主模块时，全部检测均由主 E6 执行。 [飞机 AF](aircraft-af.md) · [车辆 AF](vehicle-af.md)
+在 `1.70-r5` 宿主上，按[安装说明](quick-start.md#复制模块)将完整卡载包放在同一张卡的根目录。副 E6 按当前 AF 模式执行鸟身和鸟头、飞机或车辆检测。主 E6 负责鸟眼定位、取帧、跟踪、显示和提交原厂 AF。使用 `1.70-r4` 或仅加载主模块时，全部检测均由主 E6 执行。 [飞机 AF](aircraft-af.md) · [车辆 AF](vehicle-af.md)
 
-On host firmware `1.70-r5`, copy the matching `Z72APP.BIN` and `Z72SLV.BIN` to the root of the same card. The second EXPEED 6 runs bird-body and head detection, aircraft detection, or vehicle detection according to the selected AF mode. The main processor localizes bird eyes, captures frames, tracks the subject, displays the box, and submits results to the camera's autofocus. On `1.70-r4` or when only the main module loads, the main processor runs all stages. [Aircraft AF](aircraft-af.md#english) · [Vehicle AF](vehicle-af.md#english)
+On host `1.70-r5`, follow the [installation guide](quick-start.md#copy-the-module) to copy the complete package to the root of the same card. The second EXPEED 6 runs bird-body and head detection, aircraft detection, or vehicle detection according to the selected AF mode. The main processor localizes bird eyes, captures frames, tracks the subject, displays the box, and submits results to the camera's autofocus. On `1.70-r4` or when only the main module loads, the main processor runs all stages. [Aircraft AF](aircraft-af.md#english) · [Vehicle AF](vehicle-af.md#english)
 
 从源码生成配对模块 / Build both modules from source
 

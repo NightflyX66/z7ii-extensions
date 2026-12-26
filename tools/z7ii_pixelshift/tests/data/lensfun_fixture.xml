@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Test fixture for test_lens: made-up coefficients in Lensfun format (MIT, not real lenses).
+     The 20 mm entry is split over two <lens> elements to exercise merging by model. -->
+<lensdatabase version="2">
+    <lens>
+        <maker>Test</maker>
+        <model>Test 20mm f/1.8 full</model>
+        <mount>Nikon Z</mount>
+        <cropfactor>1</cropfactor>
+        <calibration>
+            <distortion model="ptlens" focal="20" a="0.012" b="-0.045" c="0.031"/>
+            <tca model="poly3" focal="20" vr="1.0002" cr="0.0001" br="-0.00005" vb="0.99985" cb="-0.00002" bb="0.00003"/>
+        </calibration>
+    </lens>
+    <lens>
+        <maker>Test</maker>
+        <model>Test 20mm f/1.8 full</model>
+        <mount>Nikon Z</mount>
+        <cropfactor>1</cropfactor>
+        <calibration>
+            <vignetting model="pa" focal="20" aperture="1.8" distance="10" k1="-1.6918" k2="1.2131" k3="-0.3405"/>
+            <vignetting model="pa" focal="20" aperture="1.8" distance="1000" k1="-1.6918" k2="1.2131" k3="-0.3405"/>
+            <vignetting model="pa" focal="20" aperture="2.8" distance="1000" k1="-0.5983" k2="-0.2525" k3="0.2098"/>
+            <vignetting model="pa" focal="20" aperture="5.6" distance="1000" k1="-0.7101" k2="0.2038" k3="-0.0151"/>
+            <vignetting model="pa" focal="20" aperture="16" distance="1000" k1="-0.7507" k2="0.2936" k3="-0.0674"/>
+        </calibration>
+    </lens>
+    <lens>
+        <maker>Test</maker>
+        <model>Test 50mm f/2 linear</model>
+        <mount>Nikon Z</mount>
+        <cropfactor>1</cropfactor>
+        <calibration>
+            <tca model="linear" focal="50" kr="1.00031" kb="0.99962"/>
+            <vignetting model="pa" focal="50" aperture="4" distance="1000" k1="-0.3" k2="0.05" k3="0"/>
+        </calibration>
+    </lens>
+</lensdatabase>

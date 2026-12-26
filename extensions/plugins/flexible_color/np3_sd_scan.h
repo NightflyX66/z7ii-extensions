@@ -72,18 +72,23 @@ static int cloud_filename_compare(const char *a,const char *b)
     return *a-*b;
 }
 
-static u32 cloud_scan(const char *directory,const char *suffix,u32 limit,u32 (*add)(const char *path),int sort)
+static u32 cloud_collect_files(const char *directory,const char *suffix)
 {
-    if (!limit || !FN(0x104d3ef1u,u32,const char *)(directory))
-        return 0;
     /* Opening a profile is deferred until the original scanner returns. */
     cloud_file_count=0;
+    if (!FN(0x104d3ef1u,u32,const char *)(directory))
+        return 0;
     cloud_scan_suffix=suffix;
     u32 status=FN(0x104d3e93u,u32,const char *,u32,cloud_directory_callback,u32)(
         directory,0x27u,cloud_collect,0xf00u);
     /* When enumeration reaches EOF, the callbacks have already delivered
      * the records. Stock directory callers accept this terminal status. */
-    if (status!=FS_OK && status!=0x043a0084u)
+    return status==FS_OK || status==0x043a0084u;
+}
+
+static u32 cloud_scan(const char *directory,const char *suffix,u32 limit,u32 (*add)(const char *path),int sort)
+{
+    if (!limit || !cloud_collect_files(directory,suffix))
         return 0;
 
     if (sort) {

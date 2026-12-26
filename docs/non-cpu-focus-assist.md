@@ -12,6 +12,8 @@
 
 在「对焦环旋向」选择「尼康 (N)」或「反向 (R)」。也可在照片模式的「f2 自定义控制」中分配「切换对焦旋向（长按）」，例如分配给 Fn1。正常倍率取景中按住约 0.6 秒切换一次。切换后约 2 秒内显示带逆时针箭头的 N 或带顺时针箭头的 R。打开「常显旋向提示」可在合焦辅助启用期间持续显示。
 
+从 v0.44.0 起，删除键、播放键和释放模式键也可分配此动作。三颗按键均已在 Z 7 II 实机确认可长按切换。 [照片 f2 按钮自定义](f2-custom-controls.md#v0440)
+
 普通拍摄模式的合焦辅助和电子测距开关分别保存在加载 `Z72APP.BIN` 的卡上的 `EXTENSIONS/MFASSIST.CFG` 和 `EXTENSIONS/MFRANGE.CFG`，U1、U2、U3 可以各自保存开关。旋向、提示和按键分配由所有拍摄档共用，保存在同一卡的 `EXTENSIONS/MFRING.CFG`。FAT32 卡使用 `Z72EXT` 目录。 [U 档设置](user-settings.md)
 
 ## English
@@ -27,6 +29,8 @@ Open **Photo Shooting Menu → Non-CPU lens focus assist → Focus assist** to t
 Enable **Trap focus** in the Photo Shooting Menu to release the shutter when the electronic rangefinder confirms focus with a non-CPU lens. Trap focus uses its existing start mode and shot count. After each burst, the rangefinder must detect at least 150 ms of defocus before another confirmation can trigger a burst. Turning the electronic rangefinder off disables this trigger.
 
 Choose **Nikon (N)** or **Reversed (R)** under **Focus ring direction**. You can also assign **Toggle focus direction (hold)** to a control such as Fn1 under photo **f2 Custom controls**. Hold it for about 0.6 seconds in live view to switch once. An N with a counterclockwise arrow or an R with a clockwise arrow appears for about two seconds. Enable **Always show direction** to keep it visible while focus assist is active.
+
+Starting with v0.44.0, Delete, Playback, and Release mode also support this action. Long-press switching was verified on a Z 7 II for all three buttons. [Photo f2 Custom controls](f2-custom-controls.md#v0440)
 
 In regular shooting modes, the focus assist and electronic rangefinder switches are stored in `EXTENSIONS/MFASSIST.CFG` and `EXTENSIONS/MFRANGE.CFG` on the card that loaded `Z72APP.BIN`. U1, U2, and U3 can each store their own switches. Ring direction, indicator preference, and button assignments are shared across shooting modes and saved to `EXTENSIONS/MFRING.CFG` on the same card. FAT32 cards use the `Z72EXT` folder. [User settings](user-settings.md#english)
 

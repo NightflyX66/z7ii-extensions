@@ -62,6 +62,11 @@ Movies without Nikon preview data show a gray **OG 3:2** thumbnail. The recorded
 
 ## 版本更新 / Version history
 
+### v0.44.0
+
+- 修复 Open Gate 待机和录像中按快门拍照时的花屏，以及待机拍照后退回同帧率 1080p 的问题。拍照后保留所选的 1372P 档位。照片为 1920×1080（16:9），录像保持 2058×1372（3:2）。已通过 Z 7 II 实机验证。
+- Fixed corrupted photos taken in Open Gate standby and during recording. Taking a photo in standby now preserves the selected 1372P setting. Photos use 1920×1080 (16:9) while video remains at 2058×1372 (3:2). Verified on a Z 7 II.
+
 ### v0.39.3
 
 - 修复 50p 录制时的固定竖向错位。主 Raster 忙时由副 Raster 搬运；编码缓冲按原厂归还通知回收。实机确认副 Raster 接手正常。

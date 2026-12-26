@@ -1,79 +1,99 @@
-# 猫狗（宠物）识别模型
+# 猫狗识别模型 / Pet AF models
 
-模型用于从尼康 Z 7II 的 `384×256` 灰度取景帧中检测猫或狗，输出头部/眼部对焦点与框信息。当前定版为 **v0.43.0 的 Gen2 `r14b-clamp`**，将 **猫/狗双专精头部与眼部网络** 整合进单一 `pet_af` 从核插件（`extensions/plugins/pet_af/head.c`），在菜单中提供 **`OFF` / `Cat` / `Dog`** 三选一开关（`PETMODE.CFG` 保存 `0/1/2`），**零额外切换开销、零浮点、零 `libm`**，并包含完整的 **副处理器 → 主控 → `Z72DGxxx.LOG` Q9 遥测通道**。`r14b-clamp` 优化贴边/小尺寸猫狗头框的几何处理。
+## v0.45.0 · Gen4 V8
 
-旧版开关保留在 `PETAF.CFG`。升级后请重新选猫或狗。最新设置位置和实机验收范围见[增强动物识别](../../docs/enhanced-animal-detection.md)。
+机内使用 [#61](https://github.com/JKWTCN/z7ii-extensions/pull/61) 的统一猫狗模型。副 E6 的[两阶段推理](../../extensions/plugins/pet_af/pet_twostage_infer.h)使用[第一阶段权重](../../extensions/plugins/pet_af/pet_twostage_s1_weights.h)和[第二阶段权重](../../extensions/plugins/pet_af/pet_twostage_s2_weights.h)。菜单、配置迁移和实机数据见[增强动物识别](../../docs/enhanced-animal-detection.md)。
 
-## 机内定版架构（Gen2 `r14b-clamp`）
+The camera uses one Gen4 V8 model for cats and dogs. The training scripts and Gen3 measurements below cover earlier models. [Camera setup and results](../../docs/enhanced-animal-detection.md#english)
 
-菜单选择物种后，主控通过 `mailbox->request.source_tick` 透传模式（`1 = Cat`、`2 = Dog`），**零 mailbox 布局改动**：
+## v0.44.0 · Gen3 串联模型（`gen3_cascade_s8_w16`）
 
-1. **Stage 1 — `body_v3_kd`（8,036 参数，通用）**：在完整 `384×256` 帧上粗检全身框，命中（`>= -760`）后外扩 **`+28%` 边距并强制等比 `3:2` 框**，裁剪放大回 `384×256` ROI。
-2. **Stage 2 — 物种专精头部网络（各 8,036 参数，0 ms 额外耗时）**：
-   - **`Cat (1)`**：`head_cat_kd`（修复原训练集 1 : 10.6 猫狗失衡后，`catflw` AP50 从 `0.3018 → 0.6189` **翻倍！**）
-   - **`Dog (2)`**：`head_dog_kd`（`dogflw` AP50 `0.4988`，`tsinghua_dogs` AP50 `0.4902`）
-3. **Stage 3 — 物种专精眼部网络（各 14,402 参数，36ch/8bk）**：仅在 `head_best >= -800` 时运行 `32×32` 子像素眼部热力图：
-   - **`Cat (1)`**：`eye_w36b8_cat`（FLW `4.02 px / 70.10% both≤5px`）
-   - **`Dog (2)`**：`eye_w36b8_dog`（FLW `5.71 px / 56.90% both≤5px`）
+**Gen3 串联**模型用于从尼康 Z 7II 的 `384×256` 灰度取景帧中检测猫（含野生猫科）或狗（含深色毛发、长嘴与毛遮眼犬种），输出头部/眼部对焦点与框信息。全部网络以纯整数定点数（**零浮点、零 `libm`、零堆分配、零 `__aeabi_*`**）运行在单一 `pet_af` 从核插件内，菜单提供英文三选一开关 **`Enhanced animal detection` → `OFF` / `Cat` / `Dog`**（`PETMODE.CFG` 保存 `0/1/2`），并保留副核 → 主控 → `Z72DGxxx.LOG` 的 Q9 遥测通道。
 
-当前实机门控与几何校验（`head.c` & `pet_af_cascade_v2.h`）：
+Gen3 的菜单和权重对应 v0.44.0。下文中的猫、狗分档和分数门限仅适用于旧版。
 
-- `PET_BODY_DISPLAY_GATE_Q9 = -760`
-- `PET_HEAD_DISPLAY_CAT_Q9 = -900`（`Z72DG012`/`013` 验证稳出 `applied = 33~37`）
-- `PET_HEAD_DISPLAY_DOG_Q9 = -840`（`Z72DG016` 验证 `valid_heads` 从 `48.8% → 85.7%`，`applied` 从 `2 → 74`）
-- `PET_EYE_STAGE_GATE_Q9 = -800`
-- `PET_EYE_LOCK_TEST_Q9 = 200`（`Z72DG016` 中 `dbg_eye_max_q9` 已达 **`+613`**）
-- `pet_eye_geometry_ok()`：`r14` 改为**对称眼距校验** `[0.08, 0.90] * anchor_side_px`，移除严格 `dx` 正负号限制，避免狗脸歪头或左右眼通道反转时误杀眼部锁定。
-- `clamp_box()`（`pet.c`，`r14b-clamp`）：将贴合画幅边缘的头框按中心对称夹紧到 `[0..383] × [0..255]`，保证后续采样与写入不越界；最小头框边长从 `16×16` 放宽到 `12×12`，救回更小/更远的猫头；`supplement()` 在局部拷贝上夹紧，避免修改 `recent.box` 影响后续追踪。本次仅调整头框几何后处理，不改变权重、门控或眼部阈值。
+## 一、实现方式与架构
 
-## 副处理器遥测提取方法（`reply->work` → `Z72DGxxx.LOG`）
+菜单选定物种后，主控通过 `mailbox->request.source_tick` 透传模式（`1 = Cat`、`2 = Dog`），**零 mailbox 布局扩张**：
 
-复用 64 字节共享 mailbox 中 `PET` 原本闲置的 **`reply->work`**（`Z72_PET_WORK_TAG = 0x32544550u`，定义于 `extensions/sdk/core/subject_af_peer.h`），零结构体扩张：
+1. **Stage 1 — `body_v4_felid_kd`（8,036 参数，`5ch` 输入）**
+   - 在完整 `384×256` 灰度帧上粗检宠物全身框。
+   - 命中 `>= -760` 且宽高 `>= 16` 后，外扩 **`+28%` 边距并保持 `3:2` 等比**，通过**无除法 LUT 缩放**（`pet_crop_resize_roi`，消除每帧 `98,304` 次软除法）裁剪放大回 `384×256` ROI。
+2. **Stage 2 — 物种专精 `8ch S8` 宽头部网络（各 17,544 参数，`2.63 M MACs`）**
+   - **`Cat (1)`**：`head_cat_s8_w16_kd`（训练含 `Oxford-IIIT Pet`、`CatFLW`、`CAT Dataset`、`AnimalWeb` 32 种野生猫科、`AP-10K` 侧面猫科，配 `2× OpenImages V7` 难负样本与 `55k` 教师蒸馏）。
+   - **`Dog (2)`**：`head_dog_s8_w16_v2`（训练含 `Tsinghua Dogs`、`Oxford-IIIT Pet`、`DogFLW`、`AnimalWeb` 41 种犬科、`AP-10K` 犬科，并对暗毛 `Q0–25`、`17` 个难犬种与 `OpenImages V7` 难负样本加权 `2×` 与 `55k` 教师蒸馏）。
+3. **Stage 3 — 物种专精眼部网络（各 14,402 参数，`36ch / 8bk`）**
+   - 仅在 `head_best >= -800` 时对 `32×32` 头部裁剪运行子像素眼部热力图：
+     - **`Cat (1)`**：`eye_w36b8_cat`（FLW `4.02 px / 70.10% both≤5px`）
+     - **`Dog (2)`**：`eye_w36b8_dog`（FLW `5.71 px / 56.90% both≤5px`）
 
-- `rows`：`[15:0]` = `int16_t body_q9`，`[31:16]` = `int16_t head_q9`（记录真实最高分，即使低于门控也上报）
+### 关键底层实现（`extensions/plugins/pet_af/`）
+
+- **像素级 8 通道 S8 特征（`pet_s8_input()`）**：对每个 `8×8` 像素块提取 4 个 `4×4` 子块均值 `q0..q3`（减 `512`）、像素级局部对比度 `4*(hi-lo)`、水平/垂直梯度以及相对块内最小值的亮差；ARM 4 字节对齐时走 `usada8` / `usub8` / `sel` SIMD 路径，并**零 `memcpy` 直写 `hw_in`**。
+- **纯整数加速卷积（`pet_fast_conv.h`）**：
+  - `pet_fast_conv_pw_tiled`：L1D 分块 1×1 点卷积（外层 4 输出通道复用权重块）。
+  - `pet_fast_conv_dw`：`zero[72]` 支持最高 `72ch` 的 3×3 深度卷积，采用前置步进滑窗 + `smlabb`/`smlatt` 双通道累加 + `usat #13` / `pkhbt lsl #16` 打包写回。
+- **互斥生命周期超级 `union BSS`（`super_ws`）**：`roi_frame` 与 `fine_a/b` 复用、`hw_in` 与 `deep_a` 复用、Stage 3 眼部工作区复用同一段静态缓冲，实测 **`sizeof(super_ws) = 179,712 B`（`175.5 KiB`）**。
+- **机内门限与几何策略（`head.c` / `pet.c` / `pet_af_cascade_v2.h`）**：
+  - `PET_BODY_DISPLAY_GATE_Q9 = -760`
+  - `PET_HEAD_DISPLAY_CAT_Q9 = -900`（峰值猫甜点，兼顾小猫/小小猫）
+  - `PET_HEAD_DISPLAY_DOG_Q9 = -740`（实机验证甜点）
+  - `PET_EYE_STAGE_GATE_Q9 = -800`
+  - `PET_EYE_LOCK_TEST_Q9 = 200`
+  - `pet_eye_geometry_ok()`：对称眼距校验 `[0.08, 0.90] * anchor_side_px`。
+  - `clamp_box()`：将贴边头框按中心对称夹紧到 `[0..383] × [0..255]`，最小头框放宽至 `12×12`。
+
+## 二、当前模型性能（识别率 / 召回率 / 量化与真机表现）
+
+### 1. 离线 QAT Q9 指标
+
+| 模块 / 模型 | 参数量 | `VAL AP50`（分源） | `TEST AP50` | `FLW` AP50 | `Recall@50`（标定门限） | `iou_med` |
+|---|---:|---|---:|---:|---|---:|
+| **`body_v4_felid_kd`** | 8,036 | `0.6560`（`ap10k_felid 0.6000`、`oxford 0.7073`、`stanford 0.7151`、`tsinghua 0.7778`） | — | — | — | `0.640` |
+| **`head_cat_s8_w16_kd`** | 17,544 | `0.3408`（`oxford 0.6887`、`cat_ds 0.4718`、`aw_felid 0.0696`、`ap10k_felid 0.0460`） | **`0.4356`** | **`0.6263`** | **`55.52%`** @`-702` / **`61.21%`** @`-734` | **`0.6253`** |
+| **`head_dog_s8_w16_v2`** | 17,544 | `0.3394`（`oxford 0.5207`、`tsinghua 0.5105`、`aw_canid 0.0410`、`ap10k_canid 0.0584`） | **`0.1527`** | **`0.6326`** | **`34.05%`** @`-562` / **`43.10%`** @`-603` | **`0.6326`** |
+| **`eye_w36b8_cat` / `dog`** | 14,402 | — | — | — | 猫 `4.02 px`（`70.10% ≤5px`） / 狗 `5.71 px`（`56.90% ≤5px`） | — |
+
+- **暗毛/深浅色均衡（`FPR 10%` 同口径）**：
+  - **猫 (`CatFLW @ -702`)**：暗毛 `Q0–25` 召回 **`59.2%`**，浅毛 `Q75–100` 召回 **`50.0%`**（`gap = -9.15 pp`）。
+  - **狗 (`DogFLW @ -562`)**：暗毛 `Q0–25` 召回 **`37.9%`**，浅毛 `Q75–100` 召回 **`43.1%`**（`gap = +5.17 pp`）。
+- **C11 vs PyTorch QAT 一致性校验**（5 帧极端/随机输入）：
+  - `pet_s8_input`：**`0 mismatches`**
+  - 端到端 `max_abs_diff = 2`（Q9 LSB）、`top_cell = 5/5`、猫 `peak_diff = 0`、狗 `peak_diff ≤ 1`。
+  - ARM Cortex-A7 编译（`-Wall -Wextra -Werror`）：**0 警告、0 错误、0 未定义符号**。
+
+### 2. Z 7II 真机实测表现（`24–70mm f/4 @ 50–70mm`，`AF-S + AF-C`）
+
+全程 `master=none / slave=none / peer_timeouts=0`、`dbg_reports` 与 `slave_runs` 100% 一一对应：
+
+| 档位 | 运行帧数 | `slave_avg` / `max` | `dbg_head_pass` | `valid_heads` | `dbg_eye_ran` / `lock` | `confirmed` / `applied` | `peer_cancelled` |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| **`mode=dog`** (`-740`, `Z72DG022`) | 928 | **`37.4 / 57.1 ms`** | **`144 (15.5%)`** | **`144 / 144 (100.0%)`** | **`144 / 3`**（`max=+376`） | **`50 / 51`** | `125 (13.5%)` |
+| **`mode=cat`** (`-780` 采样, `023−022`) | 336 | **`34.9 ms`** | `15 (4.5%)` | **`15 / 15 (100.0%)`** | `11 / 0` | `4 / 6` | `77 (22.9%)` |
+
+*（注：上表猫档数据采自 `-780` 门限下，直方图 `ge_m900=41`；**Gen3 最终默认已将猫门限放宽至 `-900`、`eye_stage` 放宽至 `-800`**，以进一步释放小猫/小小猫的召回与眼部触发。）*
+
+## 三、副处理器遥测（`reply->work` → `Z72DGxxx.LOG`）
+
+复用 64 字节共享 mailbox 中 `PET` 的 `reply->work`（`Z72_PET_WORK_TAG = 0x32544550u`，定义于 `extensions/sdk/core/subject_af_peer.h`）：
+
+- `rows`：`[15:0]` = `int16_t body_q9`，`[31:16]` = `int16_t head_q9`
 - `assisted`：`[15:0]` = `int16_t eye_l_q9`，`[31:16]` = `int16_t eye_r_q9`
 - `core_mask`：`bit0` `body_pass`、`bit1` `head_pass`、`bit2` `eye_ran`、`bit3` `eye_lock`、`bit4` `geom_ok`、`bit6..5` `state`
 - `target`：`[15:0]` = `cx`，`[31:16]` = `cy`
 
-主控 `extensions/sdk/core/subject_af_peer.c` 的 `pet_diag_record()` 聚合阶段计数、头部 Q9 直方图（`ge_m900` / `m840` / `m800` / `m720` / `m600`）与峰值快照，设定菜单底部 **Export log** 导出至 `EXTENSIONS/Z72DGxxx.LOG` 的 `[pet_af]` 段（`dbg_reports` 与 `slave_runs` 100% 一一对应，并输出 `mode=cat/dog/off`）。
+导出日志 `[pet_af]` 段标识为 **`model=gen3_cascade_s8_w16`**，包含 `mode=cat/dog/off`、头部 Q9 直方图（`ge_m900` / `m840` / `m800` / `m720` / `m600`）与峰值快照。
 
-## 实机 Z 7II 关键里程碑对比（`Z72DG001` ~ `Z72DG016.LOG`）
+## 四、总结与文件清单
 
-全部实机运行均 `peer_timeouts=0`、`exception: master=none, slave=none`。
+- **核心总结**：Gen3 串联通过 **像素级 `8ch S8` 特征 + `17.5k` 物种专精宽头 + `55k` 教师蒸馏 + `2×` 难负样本/暗毛加权**，同时解决了深色毛发识别偏弱、长嘴/毛遮眼犬种与野生猫科覆盖不足的问题；配合 **`super_ws` 互斥 `union BSS`、无除法 LUT ROI 裁剪、ARM SIMD `pet_s8_input` 与 `pet_fast_conv`**，在真机 Z 7II 上稳定跑出 **`34.9–37.4 ms`**、**`100%` 有效框通过率**与零超时。
+- **机内源码与权重（`extensions/plugins/pet_af/`）**：
+  - `head.c`、`pet.c`、`pet.h`、`menu.c`、`pet_af_cascade_v2.h`、`pet_fast_conv.h`
+  - `body_v4_felid_kd_weights.h`、`head_cat_s8_w16_kd_weights.h`、`head_dog_s8_w16_v2_weights.h`、`eye_w36b8_cat_weights.h`、`eye_w36b8_dog_weights.h`
 
-| 轮次 | 配置 | `jobs_204` / 原厂命中 | `slave_runs` | `peer_hits` | `valid_heads`（有效率） | `confirmed` | **`applied`** | `dbg_eye_max_q9` | `slave_avg` / `max` |
-| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 原版 `v0.42.0` | 单阶段 `head_weights.h` | — | 295 | 0 | 0 | 0 | 0 | — | 15.3 / 39.0 ms |
-| `r6` (`Z72DG006`) | 通用 `head_v3_kd` (`-760/-840`) | 2,841 / 1,533 (54.0%) | 558 | 24 (4.3%) | 23 (95.8%) | 7 | 6 | — | 30.6 / 60.4 ms |
-| `r11` (`Z72DG011`) | 通用 `head_v4_cam_kd` (`28%`, `-900`) | 1,882 / 769 (40.9%) | 459 | 21 (4.6%) | 21 (100.0%) | 4 | 3 | -1,313 | 29.8 / 57.7 ms |
-| `r12` (`Z72DG012`) | **专精 `mode=cat`** (`-900`, 眼 `-720`) | 3,225 / 197 (6.1%) | 1,350 | 142 (10.5%) | 119 (83.8%) | 44 | **37** | **+71** | 30.2 / 57.6 ms |
-| `r12b` (`Z72DG013`) | **专精 `mode=cat`** (`-900`, 眼 `-720`) | 3,433 / 100 (2.9%) | 1,559 | 144 (9.2%) | 91 (63.2%) | 33 | **33** | -246 | 29.8 / 60.2 ms |
-| `r12b` (`014−013`) | 专精 `mode=dog` 增量 (`-900`, 眼 `-720`) | 1,328 / 61 (4.6%) | 566 | 43 (7.6%) | 21 (48.8%) | 6 | 2 | — | 29.9 ms |
-| **`r13` (`Z72DG016`)** | **专精 `mode=dog` (`-840`, 眼 `-800`)** | 3,700 / 153 (4.1%) | 1,554 | **258 (16.6%)** | **221 (85.7%)** | **87** | **74** | **+613** | 33.3 / 60.3 ms |
-
-> 拍宠物时建议关闭 `people_af`（人眼 AF）以避免从核争用。`r14` 修复了 `pet_eye_geometry_ok()` 的单向 `dx` 限制，待上机验证 `dbg_eye_lock` 首次点亮。`r14b-clamp` 仅调整头框夹紧与最小尺寸，不改变该验证状态。
-
-## 离线猫/狗专精模型对比（8,036 参数，0 ms 额外耗时）
-
-| 子集 | `r6` (`head_v3_kd`) | `r11` (`head_v4_cam_kd`) | **`head_cat_kd` / `head_dog_kd`** |
-| :--- | ---: | ---: | ---: |
-| 猫 `VAL AP50` (`oxford_pet cat`) | 0.1689 (0.3839) | 0.1728 (0.3686) | **0.3984 (0.5853)** |
-| 猫 `TEST AP50` (`catflw`) | 0.0868 (0.3289) | 0.0761 (0.3018) | **0.3494 (0.6189)** |
-| 狗 `VAL AP50` (`tsinghua` / `oxford`) | 0.3868 (0.4532 / 0.4476) | 0.3751 (0.4521 / 0.4034) | **0.4012 (0.4902 / 0.3919)** |
-| 狗 `TEST AP50` (`dogflw`) | 0.1535 (0.4846) | 0.1473 (0.4627) | **0.1637 (0.4988)** |
-
-## 已归档权重与机内文件
-
-- **机内源码与权重头文件**（`extensions/plugins/pet_af/`）：
-  - `pet.h` / `menu.c` / `pet.c`：英文三选一菜单 `Enhanced animal detection` → `OFF / Cat / Dog`（`STATUS_SLOT = 268u` 显示文本状态）、`PETMODE.CFG` (`0/1/2`)、`source_tick` 透传，以及 `r14b-clamp` 的头框夹紧/局部追踪拷贝
-  - `head.c` / `pet_af_cascade_v2.h`：`r14` 双专精级联、对称眼距校验与 `pet_report_work()` 遥测（`r14b-clamp` 未修改）
-  - `body_v3_kd_weights.h`、`head_cat_kd_weights.h`、`head_dog_kd_weights.h`、`eye_w36b8_cat_weights.h`、`eye_w36b8_dog_weights.h`（及对照保留的 `head_v3_kd_weights.h`、`head_v4_cam_kd_weights.h`、`eye_w36b8_weights.h`）
-- **归档权重**（`tools/pet_af/weights/`，含 `SHA256SUMS`）：
-  - `body_v3_kd/`、`head_cat_kd/`、`head_dog_kd/`、`eye_w36b8_cat/`、`eye_w36b8_dog/`、`head_v3_kd/`、`head_v4_cam_kd/`、`eye_w36b8_shared/`
-
-## 数据集许可说明
+## 五、数据集许可说明
 
 - `Oxford-IIIT Pet`：`CC BY-SA 4.0`
 - `COCO 2017`：`CC BY 4.0`（标注）
-- `Stanford Dogs` / `Tsinghua Dogs` / `CAT Dataset` / `AnimalWeb` / `Open Images V7`：见各自来源条款
+- `Stanford Dogs` / `Tsinghua Dogs` / `CAT Dataset` / `AnimalWeb` / `Open Images V7` / `AP-10K`：见各自来源条款
 - `CatFLW` / `DogFLW`：**`CC BY-NC 4.0`**（仅限非商业研究；仓库不包含原始图像）

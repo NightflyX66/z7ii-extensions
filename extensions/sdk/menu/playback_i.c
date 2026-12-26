@@ -6,7 +6,7 @@ typedef z72_u32 u32;
 enum {
     HEADER=0xb1856c24u, PAGE=0xb2bc4720u, STOCK_ROWS=14, EVENTS=42,
     EMPTY_HEADER=0xb1856c0cu, EMPTY_PAGE=0xb2bc46f4u, EMPTY_EVENTS=11,
-    CHOICE=0xb2bc3f64u, MAX_ROWS=STOCK_ROWS+2*Z72_FEATURE_COUNT
+    CHOICE=0xb2bc3f64u, MAX_ROWS=STOCK_ROWS+8
 };
 static u32 rows[MAX_ROWS][7],maps[MAX_ROWS],events[MAX_ROWS][EVENTS][4],row_count;
 static u32 empty_events[EMPTY_EVENTS+1][4],empty_map;
@@ -38,17 +38,42 @@ u32 z72_playback_i_close(u32 a,u32 b,u32 c,u32 d)
     return result;
 }
 
-u32 z72_playback_i_open(struct z72_menu_page page)
+static int choice_owned(void)
 {
-    if (Z72_SWITCH_WORD(CHOICE)!=3 || Z72_SWITCH_WORD(CHOICE+0x28)!=(u32)current.header ||
-        Z72_SWITCH_CALL(0x1061daafu,u32,u32,u32)(3,0)!=CHOICE) return 1;
-    *(volatile unsigned short *)(CHOICE+0x16)=0;
-    *(volatile unsigned short *)(CHOICE+0x18)=0;
+    return Z72_SWITCH_WORD(CHOICE)==3 && Z72_SWITCH_WORD(CHOICE+0x28)==(u32)current.header &&
+        Z72_SWITCH_CALL(0x1061daafu,u32,u32,u32)(3,0)==CHOICE;
+}
+
+static void select_choice(struct z72_menu_page page,unsigned short row,unsigned short offset)
+{
+    *(volatile unsigned short *)(CHOICE+0x16)=row;
+    *(volatile unsigned short *)(CHOICE+0x18)=offset;
     current=page;
     Z72_SWITCH_WORD(CHOICE+0x10)=(u32)page.callbacks;
     Z72_SWITCH_WORD(CHOICE+0x28)=(u32)page.header;
     __asm__ volatile("dmb sy" ::: "memory");
+}
+
+u32 z72_playback_i_open(struct z72_menu_page page)
+{
+    if (!choice_owned()) return 1;
+    select_choice(page,0,0);
     Z72_SWITCH_CALL(0x1063ab75u,void,u32,u32)(3,0);
+    return 0;
+}
+
+u32 z72_playback_i_refresh(struct z72_menu_page page)
+{
+    if (!choice_owned() || Z72_SWITCH_CALL(0x1063c2b3u,u32,void)()!=CHOICE) return 1;
+    const struct z72_menu_page previous=current;
+    const unsigned short row=*(const volatile unsigned short *)(CHOICE+0x16);
+    const unsigned short offset=*(const volatile unsigned short *)(CHOICE+0x18);
+    select_choice(page,0,0);
+    if (!Z72_SWITCH_CALL(0x1063a7a7u,u32,u32,u32)(3,0)) {
+        select_choice(previous,row,offset);
+        return 1;
+    }
+    Z72_SWITCH_CALL(0x10635a8bu,void,u32,u32,u32)(0x106355a1u,3,7);
     return 0;
 }
 

@@ -1,0 +1,74 @@
+name: Card module CI
+
+'on':
+  pull_request:
+    types: [opened, reopened, synchronize, ready_for_review, converted_to_draft]
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+# Returning to draft cancels the old run without starting a runner.
+concurrency:
+  group: card-module-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  changes:
+    name: Check card module inputs
+    if: github.event.pull_request.draft == false
+    runs-on: ubuntu-slim
+    timeout-minutes: 3
+    outputs:
+      build: ${{ steps.paths.outputs.build }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+          sparse-checkout: .github
+      - id: paths
+        name: Compare the proposed merge with its base
+        run: |
+          # Check the entire PR, including files moved out of extensions/.
+          paths=$(git diff --name-only --no-renames HEAD^1 HEAD -- \
+            extensions ':(exclude,glob)extensions/**/*.md' .gitattributes \
+            .github/workflows/{build-card-modules,card-module-pr}.yml)
+          if [[ -n "$paths" ]]; then
+            echo 'build=true' >> "$GITHUB_OUTPUT"
+          else
+            echo 'build=false' >> "$GITHUB_OUTPUT"
+          fi
+
+  modules:
+    needs: changes
+    if: needs.changes.outputs.build == 'true'
+    uses: ./.github/workflows/build-card-modules.yml
+    with:
+      compile-only: true
+
+  # Require this job so a failed dependency cannot count as a skipped build.
+  check:
+    name: ${{ github.event.pull_request.draft && 'Draft' || 'Card module check' }}
+    needs: [changes, modules]
+    if: always() && github.event.pull_request.draft == false
+    runs-on: ubuntu-slim
+    timeout-minutes: 2
+    steps:
+      - name: Require a successful build for card changes
+        env:
+          CHANGES: ${{ needs.changes.result }}
+          REQUIRED: ${{ needs.changes.outputs.build }}
+          BUILD: ${{ needs.modules.result }}
+        run: |
+          case "$CHANGES/$REQUIRED/$BUILD" in
+            success/true/success) echo "Both card modules compiled." ;;
+            success/false/skipped) echo "No card module inputs changed." ;;
+            *)
+              echo "::error::Change detection $CHANGES, build required $REQUIRED, build result $BUILD"
+              exit 1
+              ;;
+          esac

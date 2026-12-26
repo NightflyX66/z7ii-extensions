@@ -12,6 +12,7 @@ enum { OPEN_SLOT=0xb1821a14u, CLOSE_SLOT=0xb1821a18u,
 #define NATIVE_UPDATE ((z72_u32 (*)(void))0x105c0a19u)
 
 static const struct z72_i_menu_client *clients[2]; /* photo, movie */
+static void (*update_i_layout)(void);
 static const struct z72_photo_i_client *photo_clients[Z72_FEATURE_COUNT];
 static z72_u32 photo_count;
 static z72_u32 (*picture_key_map)(z72_u32);
@@ -27,14 +28,19 @@ static int root_visible(void)
         WORD(APP_STATE+4u) && (scene==0u || scene==0x3100u);
 }
 
-void z72_movie_i_refresh_root(void)
+void z72_i_menu_request_update(void)
 {
-    if (!clients[1] || WORD(0xb25519b8u)!=1u || !root_visible()) return;
-    __atomic_store_n(&movie_root_refresh,1u,__ATOMIC_RELEASE);
     /* GuiMnu consumes notification 0x1b at 1053ee56 and updates the active app. */
     ((void (*)(z72_u32,z72_u32))0x104bd99fu)(0x1bu,0);
     const z72_u32 event=((z72_u32 (*)(void))0x10634031u)();
     ((void (*)(z72_u32,z72_u32))0x10634089u)(event,0x80u);
+}
+
+void z72_movie_i_refresh_root(void)
+{
+    if (!clients[1] || WORD(0xb25519b8u)!=1u || !root_visible()) return;
+    __atomic_store_n(&movie_root_refresh,1u,__ATOMIC_RELEASE);
+    z72_i_menu_request_update();
 }
 
 static void notify_photo(enum z72_photo_i_phase phase)
@@ -43,9 +49,10 @@ static void notify_photo(enum z72_photo_i_phase phase)
         if (photo_clients[i]->notify) photo_clients[i]->notify(phase);
 }
 
-static z72_u32 photo_i_open(void)
+static z72_u32 dispatch_i_open(void)
 {
     z72_u32 result=NATIVE_OPEN();
+    if (update_i_layout) update_i_layout();
     if (!WORD(0xb25519b8u)) notify_photo(Z72_PHOTO_I_OPENED);
     return result;
 }
@@ -60,10 +67,13 @@ static z72_u32 photo_i_close(void)
 static z72_u32 dispatch_i_update(void)
 {
     const z72_u32 mode=WORD(0xb25519b8u);
+    /* A pending movie setting change already rebuilds the root. Let the
+     * next display frame retry any turn once the new widgets are in place. */
     if (__atomic_exchange_n(&movie_root_refresh,0u,__ATOMIC_ACQ_REL) &&
         mode==1u && clients[1] && root_visible())
         return clients[1]->event(2u);
     z72_u32 result=NATIVE_UPDATE();
+    if (update_i_layout) update_i_layout();
     if (!WORD(0xb25519b8u)) notify_photo(Z72_PHOTO_I_UPDATED);
     return result;
 }
@@ -88,6 +98,20 @@ static z72_u32 dispatch_i_event(z72_u32 code)
     return mode<2 && clients[mode] ? clients[mode]->event(code) : Z72_I_NATIVE_EVENT(code);
 }
 
+int z72_i_rebuild_allowed(void)
+{
+    /* C 1.70 event 2 at 105c1ec4 closes the menu if either check fails. */
+    return !((z72_u32 (*)(z72_u32))0x1061dd6du)(0x2c) &&
+        (((z72_u32 (*)(void))0x10631501u)()!=4 || !((z72_u32 (*)(void))0x1069577du)());
+}
+
+void z72_i_menu_rebuild(void)
+{
+    /* GuiMnu only. Preserve the photo AF and movie frame-size handlers. */
+    if (WORD(0xb25519b8u)<2u && WORD(APP_STATE+4u) && z72_i_rebuild_allowed())
+        dispatch_i_event(2u);
+}
+
 static void dispatch_picture_key(z72_u32 key)
 {
     if (picture_key_map) key=picture_key_map(key);
@@ -105,6 +129,10 @@ int z72_i_menu_prepare(void)
 {
     for (z72_u32 i=0;i<Z72_FEATURE_COUNT;++i) {
         const struct z72_feature *feature=z72_feature_registry[i];
+        if (feature->update_i_layout) {
+            if (update_i_layout) return 0;
+            update_i_layout=feature->update_i_layout;
+        }
         const struct z72_i_menu_client *movie=feature->movie_i;
         if (movie) {
             if (clients[1]) return 0;
@@ -129,20 +157,20 @@ int z72_i_menu_prepare(void)
     if ((clients[0] || clients[1] || observes_photo || consumes_photo) &&
         WORD(INPUT_SLOT)!=(z72_u32)Z72_I_NATIVE_INPUT) return 0;
     if ((clients[0] || clients[1]) && WORD(EVENT_SLOT)!=(z72_u32)Z72_I_NATIVE_EVENT) return 0;
-    if (observes_photo && (WORD(OPEN_SLOT)!=(z72_u32)NATIVE_OPEN ||
-        WORD(CLOSE_SLOT)!=(z72_u32)NATIVE_CLOSE)) return 0;
-    if ((observes_photo || clients[1]) && WORD(UPDATE_SLOT)!=(z72_u32)NATIVE_UPDATE) return 0;
+    if ((observes_photo || update_i_layout) && WORD(OPEN_SLOT)!=(z72_u32)NATIVE_OPEN) return 0;
+    if (observes_photo && WORD(CLOSE_SLOT)!=(z72_u32)NATIVE_CLOSE) return 0;
+    if ((observes_photo || update_i_layout || clients[1]) && WORD(UPDATE_SLOT)!=(z72_u32)NATIVE_UPDATE) return 0;
     if (handles_picture_key && WORD(PICTURE_KEY_SLOT)!=(z72_u32)Z72_PICTURE_NATIVE_KEY) return 0;
     return !clients[0] || z72_photo_af_i_prepare();
 }
 
 void z72_i_menu_publish(void)
 {
-    if (observes_photo) {
-        __atomic_store_n(&WORD(OPEN_SLOT),(z72_u32)photo_i_open,__ATOMIC_RELEASE);
+    if (observes_photo || update_i_layout)
+        __atomic_store_n(&WORD(OPEN_SLOT),(z72_u32)dispatch_i_open,__ATOMIC_RELEASE);
+    if (observes_photo)
         __atomic_store_n(&WORD(CLOSE_SLOT),(z72_u32)photo_i_close,__ATOMIC_RELEASE);
-    }
-    if (observes_photo || clients[1])
+    if (observes_photo || update_i_layout || clients[1])
         __atomic_store_n(&WORD(UPDATE_SLOT),(z72_u32)dispatch_i_update,__ATOMIC_RELEASE);
     if (handles_picture_key) __atomic_store_n(&WORD(PICTURE_KEY_SLOT),(z72_u32)dispatch_picture_key,__ATOMIC_RELEASE);
     if (clients[0] || clients[1]) __atomic_store_n(&WORD(EVENT_SLOT),(z72_u32)dispatch_i_event,__ATOMIC_RELEASE);

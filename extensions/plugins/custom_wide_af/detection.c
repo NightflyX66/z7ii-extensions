@@ -138,6 +138,13 @@ static const struct z72_icon_resource images[]={
 };
 static const struct z72_menu_resources resources={.icons=2,.images=images,.bind=bind_icons};
 
+u32 af_detection_badge(u32 id)
+{
+    if (!id || id>=WIDE_SUBJECT_COUNT) return 0;
+    if (id<WIDE_SUBJECT_BIRDS) return native_subject_icons+id-1;
+    return providers[id] ? providers[id]->icon : 0;
+}
+
 u32 z72_af_detection_icon(void)
 {
     /* A saved preference can outlive a compatible area. Show only a detector
@@ -158,8 +165,11 @@ int af_detection_save(u32 id)
 {
     if (id>=WIDE_SUBJECT_COUNT || (id>=WIDE_SUBJECT_BIRDS && !providers[id])) return 0;
     retry_after=0;
-    if ((!z72_photo_af_movie() && !apply_detection(property(Z72_SUBJECT_AF_AREA),id)) ||
+    int photo=!z72_photo_af_movie();
+    if (photo && !wide_small_subject(id)) return 0;
+    if ((photo && !apply_detection(property(Z72_SUBJECT_AF_AREA),id)) ||
         !extension_settings_save(&file,id)) {
+        if (photo) wide_small_subject(selected);
         z72_af_detection_update();
         return 0;
     }

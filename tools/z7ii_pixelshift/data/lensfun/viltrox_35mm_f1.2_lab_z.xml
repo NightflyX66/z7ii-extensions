@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Viltrox AF 35mm f/1.2 LAB Z: vignetting (Lensfun model pa) at nine apertures.
+
+  Source of the numbers: the lens's own vignetting data as a Nikon Z body records it in every
+  NEF, MakerNote NikonNEFInfo (0xc7d5) > VignetteInfo (0x0006), VignetteCorrectionVersion
+  0100, VignetteCoefficient1-3 (tag names: ExifTool Nikon tag documentation). Read from the
+  68 NEFs of the DPReview sample gallery 6688472206 (Nikon Z 8, firmware 3.10, lens string
+  "Viltrox AF 35mm f/1.2 LAB Z", Nikon LensID 2820); the coefficients are identical in every
+  frame of the same aperture, at focus distances from 6.7 m to infinity. The images
+  themselves are not used or distributed; only the coefficients (measurement facts) are.
+
+  Reading of the coefficients: correction gain G(r) = 1 + k1 r^2 + k2 r^4 + k3 r^6 with r = 1
+  at the frame corner. Checks: corner falloff log2 G(1) = 2.36 / 1.18 / 0.90 / 0.63 EV at
+  f/1.2 / f/2 / f/2.8 / f/4 against 2.22 / 1.22 / 1.02 / 0.86 EV measured by OpticalLimits on
+  a 45 MP Nikon Z body; a half-height normalisation would give about 6.5 EV at f/1.2. The
+  radial shape of the f/1.2 to f/8 brightness ratio in the embedded JPEGs of a tripod
+  bracket is inconclusive (docs/advanced-pixel-shift/LENS_CALIBRATION.md, "Viltrox data").
+  Conversion to Lensfun: V = 1 / G is not a polynomial; k1..k3 below are the minimax fit of
+  V_pa / V on r^2 in [0, 1]: max error 5.5 % (0.08 EV) at f/1.2, 1.8 % at f/1.4, below 1 %
+  from f/1.8.
+  Not covered: distortion and lateral CA (no decodable raw; the lens sends zero distortion
+  coefficients), apertures above f/8 (Lensfun reuses the f/8 terms), focus closer than 6.7 m.
+
+  Licence: Creative Commons Attribution-ShareAlike 3.0 Unported (CC BY-SA 3.0),
+  https://creativecommons.org/licenses/by-sa/3.0/ , contributed under the licence of the
+  Lensfun database so that it can go upstream. Generated from it:
+  extensions/plugins/pixel_merge/core/ps_lens_db.h (also CC BY-SA 3.0).
+-->
+<lensdatabase version="2">
+    <lens>
+        <maker>Viltrox</maker>
+        <model>Viltrox AF 35mm f/1.2 LAB Z</model>
+        <mount>Nikon Z</mount>
+        <cropfactor>1</cropfactor>
+        <calibration>
+            <!-- Lens data from Nikon Z 8 NEFs (VignetteInfo), converted to pa -->
+            <vignetting model="pa" focal="35" aperture="1.2" distance="10" k1="-2.43263" k2="3.04516" k3="-1.42860"/>
+            <vignetting model="pa" focal="35" aperture="1.2" distance="1000" k1="-2.43263" k2="3.04516" k3="-1.42860"/>
+            <vignetting model="pa" focal="35" aperture="1.4" distance="10" k1="-0.26507" k2="-1.33375" k3="0.89463"/>
+            <vignetting model="pa" focal="35" aperture="1.4" distance="1000" k1="-0.26507" k2="-1.33375" k3="0.89463"/>
+            <vignetting model="pa" focal="35" aperture="1.8" distance="10" k1="-0.79849" k2="0.17112" k3="0.02323"/>
+            <vignetting model="pa" focal="35" aperture="1.8" distance="1000" k1="-0.79849" k2="0.17112" k3="0.02323"/>
+            <vignetting model="pa" focal="35" aperture="2" distance="10" k1="-0.87198" k2="0.46916" k3="-0.15741"/>
+            <vignetting model="pa" focal="35" aperture="2" distance="1000" k1="-0.87198" k2="0.46916" k3="-0.15741"/>
+            <vignetting model="pa" focal="35" aperture="2.5" distance="10" k1="-1.23484" k2="1.33035" k3="-0.60974"/>
+            <vignetting model="pa" focal="35" aperture="2.5" distance="1000" k1="-1.23484" k2="1.33035" k3="-0.60974"/>
+            <vignetting model="pa" focal="35" aperture="2.8" distance="10" k1="-1.07399" k2="1.14441" k3="-0.53923"/>
+            <vignetting model="pa" focal="35" aperture="2.8" distance="1000" k1="-1.07399" k2="1.14441" k3="-0.53923"/>
+            <vignetting model="pa" focal="35" aperture="4" distance="10" k1="-0.14393" k2="-0.16355" k3="-0.04587"/>
+            <vignetting model="pa" focal="35" aperture="4" distance="1000" k1="-0.14393" k2="-0.16355" k3="-0.04587"/>
+            <vignetting model="pa" focal="35" aperture="5.6" distance="10" k1="-0.13382" k2="-0.17740" k3="-0.04090"/>
+            <vignetting model="pa" focal="35" aperture="5.6" distance="1000" k1="-0.13382" k2="-0.17740" k3="-0.04090"/>
+            <vignetting model="pa" focal="35" aperture="8" distance="10" k1="-0.13068" k2="-0.18159" k3="-0.03934"/>
+            <vignetting model="pa" focal="35" aperture="8" distance="1000" k1="-0.13068" k2="-0.18159" k3="-0.03934"/>
+        </calibration>
+    </lens>
+</lensdatabase>

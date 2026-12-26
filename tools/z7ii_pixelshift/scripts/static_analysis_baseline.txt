@@ -1,0 +1,20 @@
+# Reviewed high-signal findings of scripts/static_analysis.sh, one "file:check" per line.
+# Every entry is a false positive or an accepted desktop-only item; the reason for each is in
+# docs/advanced-pixel-shift/STATIC_ANALYSIS.md ("Triage"). A finding of a listed check in a
+# listed file passes the gate, so re-read the triage after editing one of these files.
+
+# Camera units
+extensions/plugins/pixel_merge/core/ps_merge.c:clang-analyzer-core.NullDereference
+extensions/plugins/pixel_merge/menu.c:clang-analyzer-optin.core.FixedAddressDereference
+extensions/plugins/pixel_merge/output.c:clang-analyzer-core.BitwiseShift
+extensions/sdk/menu/setup_switch.h:clang-analyzer-optin.core.FixedAddressDereference
+
+# Desktop tool
+tools/z7ii_pixelshift/src/burst.c:cppcheck-uninitvar
+tools/z7ii_pixelshift/src/lenscal.c:clang-analyzer-security.FloatLoopCounter
+tools/z7ii_pixelshift/src/lenscal_raw.c:clang-analyzer-optin.taint.TaintedAlloc
+tools/z7ii_pixelshift/src/lenscal_raw.c:clang-analyzer-unix.Stream
+tools/z7ii_pixelshift/src/main.c:clang-analyzer-security.ArrayBound
+tools/z7ii_pixelshift/src/main.c:clang-analyzer-unix.Malloc
+tools/z7ii_pixelshift/src/main.c:clang-analyzer-unix.Stream
+tools/z7ii_pixelshift/src/reference.c:clang-analyzer-core.NullDereference

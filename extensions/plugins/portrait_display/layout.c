@@ -2,15 +2,23 @@
 #include "portrait.h"
 #include "photo_status.h"
 
-/* The graphics task records the opening layout. Input and drawing share it
- * until the camera closes that menu or adjustment app. */
-static u32 layout_orientation,adjust_orientation,external_app;
+/* Publish the display and layout together. During an eye-sensor switch
+ * the old display's key mapping must not leak onto the new display. */
+static u32 painted_menu,adjust_orientation,external_app;
 
 u32 menu_orientation(void)
 {
-    return rotation_enabled() ? __atomic_load_n(&layout_orientation,__ATOMIC_ACQUIRE) : 0;
+    u32 painted=__atomic_load_n(&painted_menu,__ATOMIC_ACQUIRE);
+    return rotation_enabled() && (painted>>8)==(WORD(DISPLAY_OUTPUTS)&7u) ? painted&0xffu : 0;
 }
-void set_menu_orientation(u32 orientation) { __atomic_store_n(&layout_orientation,orientation,__ATOMIC_RELEASE); }
+u32 last_menu_orientation(void)
+{
+    return __atomic_load_n(&painted_menu,__ATOMIC_ACQUIRE)&0xffu;
+}
+void set_menu_orientation(u32 output,u32 orientation)
+{
+    __atomic_store_n(&painted_menu,(output<<8)|orientation,__ATOMIC_RELEASE);
+}
 u32 adjustment_orientation(void) { return __atomic_load_n(&adjust_orientation,__ATOMIC_ACQUIRE); }
 void set_adjustment_orientation(u32 orientation) { __atomic_store_n(&adjust_orientation,orientation,__ATOMIC_RELEASE); }
 void set_external_app(u32 app) { __atomic_store_n(&external_app,app,__ATOMIC_RELEASE); }
@@ -18,15 +26,15 @@ void set_external_app(u32 app) { __atomic_store_n(&external_app,app,__ATOMIC_REL
 void reset_menu_layout(void)
 {
     if (__atomic_load_n(&external_app,__ATOMIC_RELAXED)) set_external_app(0);
-    if (__atomic_load_n(&layout_orientation,__ATOMIC_RELAXED)) set_menu_orientation(0);
+    if (__atomic_load_n(&painted_menu,__ATOMIC_RELAXED)) set_menu_orientation(0,0);
 }
 
 static u32 external_root(u32 app)
 {
     switch (app) {
-    case 1: return PICTURE_APP;
-    case 10: return COLOR_APP;
-    case 14: return COLOR_DETAIL_APP;
+    case PICTURE_ID: return PICTURE_APP;
+    case WB_ID: return WB_APP;
+    case DEVICE_INFO_ID: return DEVICE_INFO_APP;
     default: return 0;
     }
 }
@@ -162,6 +170,17 @@ enum placement relocate_live(struct z72_lcd_box *box)
     if (z72_photo_status_lcd_box(*box)) {
         box->x=x-Z72_PHOTO_STATUS_LCD_X+LCD_H-Z72_PHOTO_STATUS_WIDTH-6;
         box->y=128;
+        return NORMAL;
+    }
+    /* Keep the compensation icon, its outline and text together above
+     * the portrait meter, including the font's tighter glyph bounds. */
+    /* A full clear can still refer to the previous mode's rectangle. */
+    int ev_y=WORD(SHOOTING_MODE)==1 ? Z72_LCD_MOVIE_EV_Y : Z72_LCD_EV_Y;
+    if (box->h==Z72_LCD_EV_H && (y==Z72_LCD_EV_Y || y==Z72_LCD_MOVIE_EV_Y)) ev_y=y;
+    if (x>=Z72_LCD_EV_X && x+box->w<=Z72_LCD_EV_X+Z72_LCD_EV_W &&
+        y>=ev_y && y+box->h<=ev_y+Z72_LCD_EV_H) {
+        box->x+=LCD_H-6-Z72_LCD_EV_W-Z72_LCD_EV_X;
+        box->y+=184-ev_y;
         return NORMAL;
     }
     /* This icon extends below the stock top strip. Give it a separate row

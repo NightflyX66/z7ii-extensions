@@ -1,28 +1,52 @@
-# Z72 汽车检测模型
+# Z 7II 车辆检测模型（全幅 S4 双尺度 P3/P4）
 
-模型使用鸟类 AF 实验版的全画面检测结构和定点卷积内核。输入为 `384×256` 灰度帧，每个 `8×8` 单元提取四个象限均值和亮度范围。网络输出 `48×32` 个候选位置，每个位置包含 8 个 Q9 值，依次为汽车分数、横纵中心偏移、宽高和 3 个保留通道。中心偏移是单元内的 `sigmoid` 值，宽高为 `8 × exp(输出)` 像素。`replay.c` 提取最高分的位置供离线验收。
+模型用于从尼康 Z 7II 的 `384×256` 灰度取景帧中检测机动车辆（轿车、卡车、巴士、摩托车、火车等）并输出中心坐标、框宽高与 Q9 置信分数。采用 24 层全幅 S4（`96×64×4` pixel-unshuffle）+ RepDW 骨干 + 双尺度 `P3`（`48×32`, `4–240 px`）/ `P4`（`24×16`, `64–420 px`，含 `p4_ctx`）+ 宽范围 `[-0.5, +1.5]` 中心偏移结构，复用 `extensions/plugins/bird_af/bird_twostage_conv.h` 纯 `int16` Q9 ARMv7 整数 SIMD 内核（`37,168` 参数 / `74.4 KB`、`5.77M` MACs、`288.0 KiB` 静态 union BSS，Unicorn Cortex-A7 `11.65M` 指令/帧）。
 
-## 复现训练和验收
+## 目录文件说明
 
-在仓库根目录用 Python 3.12 运行。预处理需要 NumPy、OpenCV 和 SciPy，训练需要 PyTorch，定点验收需要 LLVM 和 Unicorn。准备阶段会在 `cache` 下写入约 5 GiB 中间数据。验收完成后可以删除该目录。
+- `q9_ops.py`：纯 `int16` Q9 定点算子、RepDW 重参数化融合（CPU `float64` 验证）、BN 折叠与防溢出审计、防移位软正则及 `bird_twostage_conv.h` 权重打包工具。
+- `model.py`：`VehicleS4Dual` 模型定义、宽偏移整数 LUT 解码器及逐位等价的 `FixedVehicleRunner`。
+- `prepare.py`：多域零泄漏数据准备脚本（64-bit `dHash+pHash` + 水平翻转去重、OpenImages V7 34-MID 车辆/零部件黑名单与 `IsDepiction`/`IsGroupOf`/`IsInside` 过滤、COCO 排除 `bicycle`/`boat`/`iscrowd` 出负池、FGVC 20px 版权条双哈希、MBAOD `.rf.` 隔离；排除含地面汽车标注的 `KI4Flight`）。
+- `train.py`：FP32 训练（像素级 2×2 Mosaic + 非天空小车羽化合成 + 1.25× P3 加权双尺度 Focal/GIoU + 24 层折叠权重防移位正则 + 定点分域难负例挖掘）+ 冻结 BN 低学习率 STE-QAT + `cross_cal_neg` 独立标定 `p4_off` 与 `gate`。
+- `export.py`：将训练好的 `.pt` 权重导出为纯 ASCII CRLF C 头文件 `extensions/plugins/vehicle_af/vehicle_weights.h`（强制校验全层 `weight_shift ≥ 11`、`|w| ≤ 32767`、32-bit 累加器 `< 100%`）。
+
+## 环境与数据集
+
+在仓库根目录运行，需要 Python 3.12、PyTorch（建议 CUDA）、NumPy、OpenCV、SciPy 与 PyYAML（使用 OpenImages V7 时）。
+
+核心必选数据集（放置于 `<dataset-root>` 下）：
+- `CompCars/data/`（web-nature `image/`、`label/`、`train_test_split/classification/test.txt`）
+- `StanfordCars/`（`cars_train/`、`cars_test/`、`devkit/cars_{train,test}_annos.mat`）
+- `MBAOD/`（`Train - V1 - Clean` / `Valid`（图片目录拼写 `Vaild`））
+
+可选扩展数据集（检测到目录存在时自动纳入多域训练与跨域负样本校准）：
+- `COCO2017/`、`openimages-v7-person-vehicle-animal-yolo/`、`openimages-v7-bird-airplane-yolo/`、`fgvc-aircraft-2013b/`、`CUB_200_2011/`
+
+## 复现与导出步骤
 
 ```powershell
 $python = 'python'
-$run = 'artifacts/validation/vehicle-af-v1'
-& $python tools/vehicle_detector/prepare.py 'path/to/datasets' "$run/cache" --compcars-train 70000
-& $python tools/vehicle_detector/train.py "$run/cache" $run --epochs 16 --batch 128
-& $python tools/vehicle_detector/train.py "$run/cache" "$run/refine" --epochs 4 --batch 128 --refine-from "$run/vehicle.pt"
-$base = Get-Content "$run/selected-epoch.json" -Raw | ConvertFrom-Json
-$refined = Get-Content "$run/refine/selected-epoch.json" -Raw | ConvertFrom-Json
-$selected = $run
-if ($refined.iou50 -gt $base.iou50 -or ($refined.iou50 -eq $base.iou50 -and $refined.center_hit -gt $base.center_hit)) {
-    $selected = "$run/refine"
-}
-& $python tools/vehicle_detector/verify.py "$run/cache" $selected
+$dataset = 'path/to/datasets'
+$run = 'artifacts/vehicle-s4-dual'
+
+# 1. 准备零泄漏多域缓存（写入 $run/data）
+& $python -B tools/vehicle_detector/prepare.py --dataset-root $dataset --out-dir "$run/data"
+
+# 2. 训练 FP32 + 冻结 BN STE-QAT 并自动在 cross_cal_neg 标定 p4_off 与 gate
+& $python -B tools/vehicle_detector/train.py --data-dir "$run/data" --out-dir "$run/run" --epochs 60 --qat-epochs 8
+
+# 3. 导出定点权重头文件到插件目录（自动执行防溢出与 shift>=11 静态审计）
+& $python -B tools/vehicle_detector/export.py --ckpt "$run/run/winner.pt" --out extensions/plugins/vehicle_af/vehicle_weights.h
 ```
 
-训练使用 CompCars 的整车框、Stanford Cars 的训练框和本地 MBAOD 的飞行物画面。训练时随机裁切、翻转和改变亮度，并将部分样本拼接以增加较小目标和多目标画面。CompCars 官方分类测试图像及 Stanford Cars 官方测试图像仅用于最终评估。两套汽车训练数据各自划出校准子集。MBAOD 的 Train V1、Valid 和 Test Clean 分别用于训练、校准和最终评估。每张人工标注的汽车图片监督一个主车框。 [CompCars 数据集](https://mmlab.ie.cuhk.edu.hk/datasets/comp_cars/)
+如需单独微调工作点，可在导出时通过 `--gate` 与 `--p4-off` 覆盖标定值。
 
-`vehicle.pt` 保存校准表现最好的浮点权重。微调阶段增加逐帧峰值损失，用来拉开汽车标注中心的分数和背景画面的最高分。`vehicle_weights.h` 含 C 层描述及 Q9 分数门槛，`weights-q16.bin` 含小端 int16 卷积权重和 int32 偏置，按层交替存放。`network.json` 记录权重大小和 SHA-256，`metrics.json` 记录浮点和定点结果。默认门槛把 MBAOD 校准集每帧最高分的误报率限制在 1% 以内，另报告 5% 校准门槛下的结果。测试指标以每张图的最高分候选为准，中心命中要求通过门槛且中心落进标注框，IoU≥0.50 命中要求通过门槛且预测框和标注框的交并比达到 0.50。报告另按标注框长边统计定点测试结果。
+## 构建固件校验
 
-定点验收在主机上回放完整留出集，并在 Cortex-A7 仿真中比较抽样帧的候选位置和原始定点输出。实机取景、对焦耗时和道路视频表现需要实机数据验证。
+使用 LLVM 20 编译主、副核功能镜像。请选择尚不存在的输出文件。实机加载前，请按[发布仓库的卡载模块构建步骤](https://github.com/JKWTCN/z7ii-extensions/blob/main/README.md#卡载模块)将镜像打包成配套的四个 BIN 文件。
+
+```powershell
+& $python -B extensions/build_modules.py --output artifacts/release-modules/Z72APP.BIN --slave-output artifacts/release-modules/Z72SLV.BIN
+```
+
+交付权重已完成 Host C11 逐位一致校验与 Unicorn Cortex-A7/A9 仿真一致校验。v0.45.0 已在 Z 7II（1.70-r5、15 MiB 副核）上验证车辆识别。副核完成 750 次推理，平均耗时 42.45 ms，主副核平均往返 51.64 ms，未发生超时或主核回退。

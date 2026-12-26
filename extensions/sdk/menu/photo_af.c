@@ -11,7 +11,7 @@ typedef z72_u32 u32;
 enum { EVENTS=16, FIRST_ID=0x3500, I_AREA_ICONS=0xb182a174u };
 static const struct z72_photo_af_area *extra[Z72_AF_MAX+1];
 static const unsigned char order[Z72_AF_CHOICES]={
-    Z72_AF_PINPOINT,Z72_AF_SINGLE,Z72_AF_DYNAMIC,Z72_AF_SMALL,Z72_AF_LARGE,
+    Z72_AF_PINPOINT,Z72_AF_SINGLE,Z72_AF_DYNAMIC,Z72_AF_DYNAMIC_M,Z72_AF_SMALL,Z72_AF_LARGE,
     Z72_AF_C1,Z72_AF_C2,Z72_AF_TRACK,Z72_AF_AUTO
 };
 static u32 count,targets[Z72_AF_CHOICES];
@@ -33,6 +33,11 @@ int z72_photo_af_movie(void)
 int z72_photo_af_live_ready(void)
 {
     return WORD(0xb202f728u)==0xb1821b1cu && CALL(0x1052336bu,u32,void)();
+}
+
+const struct z72_photo_af_area *z72_photo_af_extension(u32 id)
+{
+    return id<=Z72_AF_MAX ? extra[id] : 0;
 }
 
 u32 z72_photo_af_count(void) { return count; }
@@ -57,6 +62,7 @@ u32 z72_photo_af_legacy_target(u32 id)
 
 u32 z72_photo_af_native_area(u32 id)
 {
+    if (id==Z72_AF_DYNAMIC_M) return 2;
     if (id==Z72_AF_AUTO || id==Z72_AF_TRACK) return 6;
     if (id==Z72_AF_C1 || id==Z72_AF_C2) return 4;
     return id-1;
@@ -64,6 +70,7 @@ u32 z72_photo_af_native_area(u32 id)
 
 u32 z72_photo_af_icon(u32 id)
 {
+    if (id==Z72_AF_DYNAMIC && extra[Z72_AF_DYNAMIC_M]) return extra[Z72_AF_DYNAMIC_M]->base_icon;
     if (id && id<=Z72_AF_NATIVE) return WORD(0x11824624u+(id-1)*28+20);
     return id<=Z72_AF_MAX && extra[id] ? extra[id]->icon : 0xd7u;
 }
@@ -73,11 +80,14 @@ u32 z72_photo_af_outline(u32 foreground)
         const struct z72_photo_af_area *area=extra[id];
         if (area && area->icon==foreground) return area->outline ? area->outline : foreground;
     }
+    if (foreground && extra[Z72_AF_DYNAMIC_M] && foreground==extra[Z72_AF_DYNAMIC_M]->base_icon)
+        return extra[Z72_AF_DYNAMIC_M]->base_outline;
     /* Plain native area masks are followed by their outlines. */
     return foreground ? foreground+1 : 0;
 }
 u32 z72_photo_af_name(u32 id)
 {
+    if (id==Z72_AF_DYNAMIC && extra[Z72_AF_DYNAMIC_M]) return extra[Z72_AF_DYNAMIC_M]->base_label;
     if (id && id<=Z72_AF_NATIVE) return WORD(0x11824624u+(id-1)*28);
     return id<=Z72_AF_MAX && extra[id] ? extra[id]->label : 0;
 }
@@ -93,6 +103,8 @@ static int leave_others(u32 keep,int persist)
 
 static int available(u32 id,const u32 *page)
 {
+    if (id==Z72_AF_DYNAMIC_M)
+        return extra[id] && extra[id]->available() && available(Z72_AF_DYNAMIC,page);
     if (id==Z72_AF_PINPOINT || id==Z72_AF_DYNAMIC) {
         u32 focus=CALL(0x1063c7d5u,u32,u32)(0x56b);
         if (focus!=(id==Z72_AF_PINPOINT ? 1u : 2u)) return 0;
@@ -119,6 +131,7 @@ u32 z72_photo_af_available_targets(u32 *ids)
 
 u32 z72_photo_af_selected_target(void)
 {
+    if (extra[Z72_AF_SMALL] && extra[Z72_AF_SMALL]->selected()) return Z72_AF_SMALL;
     for (u32 id=Z72_AF_C1;id<=Z72_AF_MAX;++id)
         if (extra[id] && extra[id]->selected()) return id;
     return 0;
@@ -147,25 +160,33 @@ u32 z72_photo_af_index(const u32 *ids,u32 n)
  * The menu picker and f2 use different icons from the live HUD and i tile. */
 u32 z72_photo_af_sync_icon(void)
 {
-    enum { WIDE_ROW=4, AUTO_ROW=7, ROWS=6 };
-    static u32 saved[ROWS],bound;
+    enum { DYNAMIC_ROW=2, WIDE_ROW=4, AUTO_ROW=7, ROWS=6 };
+    static u32 saved[ROWS],saved_dynamic,bound;
     if (!count) return 0;
     int photo=!z72_photo_af_movie();
     if (!bound && !photo) return 0;
     volatile u32 *icons=(volatile u32 *)(I_AREA_ICONS+20*WIDE_ROW+8);
+    volatile u32 *dynamic=(volatile u32 *)(I_AREA_ICONS+20*DYNAMIC_ROW+8);
     if (!bound) {
+        saved_dynamic=*dynamic;
         for (u32 i=0;i<ROWS;++i) saved[i]=icons[5*i];
     }
     u32 id=photo ? z72_photo_af_current() : 0;
-    u32 wide=id==Z72_AF_C1 || id==Z72_AF_C2 ? extra[id]->icon : saved[0];
+    /* S with a detector uses the L bank but keeps the S icon. */
+    u32 wide=id==Z72_AF_SMALL ? WORD(I_AREA_ICONS+20*(Z72_AF_SMALL-1)+8) :
+        id==Z72_AF_C1 || id==Z72_AF_C2 ? extra[id]->icon : saved[0];
     u32 automatic=id==Z72_AF_TRACK ? extra[id]->icon : saved[AUTO_ROW-WIDE_ROW];
     for (u32 i=0;i<ROWS;++i) {
         u32 value=!photo ? saved[i] : i<AUTO_ROW-WIDE_ROW ? wide : automatic;
         if (icons[5*i]!=value) icons[5*i]=value;
     }
+    u32 style=photo && extra[Z72_AF_DYNAMIC_M] ?
+        z72_photo_af_icon(id==Z72_AF_DYNAMIC_M ? id : Z72_AF_DYNAMIC) : saved_dynamic;
+    if (*dynamic!=style) *dynamic=style;
     bound=photo;
     if (id==Z72_AF_LARGE || id==Z72_AF_C1 || id==Z72_AF_C2) return wide;
     if (id==Z72_AF_AUTO || id==Z72_AF_TRACK) return automatic;
+    if (id==Z72_AF_DYNAMIC_M || id==Z72_AF_DYNAMIC) return style;
     return id ? WORD(I_AREA_ICONS+20*(id-1)+8) : 0;
 }
 
@@ -173,9 +194,10 @@ static int select_area(u32 id,int persist)
 {
     if (z72_photo_af_movie() || !id || id>Z72_AF_MAX || id!=z72_photo_af_legacy_target(id) ||
         (id>Z72_AF_NATIVE && !extra[id]) || !available(id,0)) return 0;
-    if (!leave_others(extra[id] ? id : 0,persist)) return 0;
+    int custom=extra[id] && (id!=Z72_AF_SMALL || af_detection_subject());
+    if (!leave_others(custom ? id : 0,persist)) return 0;
     int ok;
-    if (extra[id]) ok=extra[id]->select(persist);
+    if (custom) ok=extra[id]->select(persist);
     else {
         u32 area=z72_photo_af_native_area(id);
         CALL(0x1063c7e1u,void,u32,u32)(0x56c,area);
@@ -203,7 +225,7 @@ int z72_photo_af_temporary(u32 id) { return select_area(id,0); }
 /* Bind confirmation to the displayed row, including a direct touch. */
 #define PICK(n) static u32 pick##n(u32 a,u32 b,u32 c,u32 d) \
     { (void)a; (void)b; (void)c; (void)d; return !z72_photo_af_select(z72_photo_af_target(n)); }
-PICK(0) PICK(1) PICK(2) PICK(3) PICK(4) PICK(5) PICK(6) PICK(7) PICK(8)
+PICK(0) PICK(1) PICK(2) PICK(3) PICK(4) PICK(5) PICK(6) PICK(7) PICK(8) PICK(9)
 #undef PICK
 
 static void page_init(const u32 *p)
@@ -246,7 +268,7 @@ int z72_photo_af_prepare(void)
         const struct z72_photo_af_area *area=z72_feature_registry[i]->photo_af;
         for (;area && area->target;++area) {
             u32 id=area->target;
-            if (id<=Z72_AF_NATIVE || id>Z72_AF_MAX || extra[id] || area->base_row>=Z72_AF_NATIVE) return 0;
+            if ((id<=Z72_AF_NATIVE && id!=Z72_AF_SMALL) || id>Z72_AF_MAX || extra[id] || area->base_row>=Z72_AF_NATIVE) return 0;
             extra[id]=area;
         }
     }
@@ -254,7 +276,7 @@ int z72_photo_af_prepare(void)
         if (order[r]<=Z72_AF_NATIVE || extra[order[r]]) targets[count++]=order[r];
     if (!ready() || !z72_photo_af_hud_ready() ||
         WORD(0x116cb574u)!=I_AREA_ICONS || WORD(0x116cb578u)!=Z72_AF_NATIVE) return 0;
-    static const z72_menu_callback actions[]={pick0,pick1,pick2,pick3,pick4,pick5,pick6,pick7,pick8};
+    static const z72_menu_callback actions[]={pick0,pick1,pick2,pick3,pick4,pick5,pick6,pick7,pick8,pick9};
     _Static_assert(sizeof(actions)/sizeof(*actions)==Z72_AF_CHOICES,"One action per photo AF row");
     void *(*copy)(void *,const void *,u32)=(void *)0x10360facu;
     copy(page.header,HEADER,sizeof(page.header));
@@ -265,7 +287,11 @@ int z72_photo_af_prepare(void)
         u32 source=z72_photo_af_source_row(r);
         copy(page.rows[r],(const u32 *)HEADER[3]+source*7,sizeof(page.rows[r]));
         copy(page.events[r],(const void *)WORD(HEADER[4]+4*source),sizeof(page.events[r]));
-        if (area) {
+        if (targets[r]==Z72_AF_DYNAMIC) {
+            page.rows[r][0]=z72_photo_af_name(Z72_AF_DYNAMIC);
+            page.rows[r][5]=z72_photo_af_icon(Z72_AF_DYNAMIC);
+        }
+        if (area && targets[r]>Z72_AF_NATIVE) {
             page.rows[r][0]=area->label;
             page.rows[r][5]=area->icon;
             page.rows[r][6]=FIRST_ID+area->target;

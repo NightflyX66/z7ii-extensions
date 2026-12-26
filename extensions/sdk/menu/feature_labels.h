@@ -15,6 +15,7 @@ int z72_feature_labels_install(void);
 struct z72_menu_dynamic_text {
     z72_u32 rows,units,first;
     unsigned short *storage;
+    unsigned char latin_style; /* Style for ASCII rows; zero uses the menu default. */
 };
 struct z72_menu_text_edit {
     struct z72_menu_dynamic_text *block;

@@ -29,9 +29,9 @@
 "Tools" = "工具";
 "Update step" = "更新步骤";
 "1   Host firmware   ·   1.70-r5" = "1   宿主固件   ·   1.70-r5";
-"For hosts 1.70-r4 and r5. Photo LUTs and second-processor autofocus require r5. Move the firmware update file off the card first." = "适用于 1.70-r4 和 1.70-r5 宿主。照片 LUT 和副处理器自动对焦功能需要 r5。请先将固件升级文件移出存储卡。";
-"Main module     Z72APP.BIN" = "主模块     Z72APP.BIN";
-"Companion     Z72SLV.BIN" = "副模块     Z72SLV.BIN";
+"Requires host firmware 1.70-r5. Move the firmware update file off the card first." = "需要 1.70-r5 宿主。请先将固件升级文件移出存储卡。";
+"Main     Z72APP.BIN + Z72MAIN.BIN" = "主核     Z72APP.BIN + Z72MAIN.BIN";
+"Companion     Z72SLV.BIN + Z72SMAIN.BIN" = "副核     Z72SLV.BIN + Z72SMAIN.BIN";
 "Include Flexible Color calibration (Z72NPCAL.BIN)" = "一并复制灵活颜色校准文件 (Z72NPCAL.BIN)";
 "Modified firmware can brick your camera. Back up your files and fully charge the battery. Never interrupt the update." = "刷入修改版固件可能导致相机无法启动（变砖）。请先备份文件并将电池充满。切勿中断升级。";
 "After copying, eject the card and use the primary slot. Open Setup Menu → Firmware version and follow the camera prompts. After completion, power off, move the update file off the card and continue to Card modules." = "复制后请推出存储卡，将其插入相机主插槽，打开「设定菜单 → 固件版本」并按相机提示操作。升级完成后关机，将升级文件移出存储卡，再选择「卡上模块」。";
@@ -120,7 +120,7 @@
 "Move %@ to a new backup folder on this card first." = "复制前会先将 %@ 移入卡上新建的备份文件夹。";
 "Invalid selection. %@." = "选择无效。%@。";
 "2   Card modules   ·   %@" = "2   卡上模块   ·   %@";
-"Copy both modules to the same card. Eject it, insert it with the camera off, then power on and check Setup Menu → Custom firmware version for %@. SD takes priority if both cards contain modules." = "请将主、副模块复制到同一张卡。推出存储卡，在相机关机时插卡，开机后在「设定菜单 → 自定义固件版本」中确认模块版本为 %@。若两张卡都有模块，相机会优先从 SD 卡加载。";
+"Copy all four BIN files to the same card. Eject it, insert it with the camera off, then power on and check Setup Menu → Custom firmware version for %@. SD takes priority if both cards contain modules." = "请将四个 BIN 复制到同一张卡。推出存储卡，在相机关机时插卡，开机后在「设定菜单 → 自定义固件版本」中确认模块版本为 %@。若两张卡都有模块，相机会优先从 SD 卡加载。";
 "%@ items selected" = "已选择 %@ 项";
 "Recorded %@" = "记录值 %@";
 "%@ unclassified" = "%@ 帧未分类";

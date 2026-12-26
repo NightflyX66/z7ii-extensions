@@ -1,15 +1,6 @@
 /* SPDX-License-Identifier: MIT */
-enum {
-    NEFX_PREVIEW_W=640, NEFX_PREVIEW_H=424, NEFX_PREVIEW_HEADER=16,
-    NEFX_PREVIEW_BYTES=NEFX_PREVIEW_HEADER+NEFX_PREVIEW_W*NEFX_PREVIEW_H*6,
-    NEFX_RESULT_BYTES=16, NEFX_NOTE_GROWTH=2*NX_ENTRY
-};
+#include "nefx_pixels.h"
 _Static_assert(MERGE_WIDTH%64==0,"NEFX packed RGB rows require no alignment padding");
-
-struct merge_nefx {
-    unsigned char *preview;
-    unsigned preview_offset,raw_offset,rows,next_preview_row;
-};
 
 struct nefx_directories {
     unsigned char root[NX_SCAN_BYTES],exif[NX_SCAN_BYTES],image[NX_SCAN_BYTES],profile[NX_SCAN_BYTES];
@@ -117,14 +108,13 @@ static int nefx_write_zeros(int file,unsigned char *scratch,unsigned bytes)
 
 static unsigned nefx_write_header(int output,const struct merge_source *source,
                                   struct nefx_directories *dirs,struct merge_nefx *nefx,
-                                  unsigned char *scratch,unsigned count,unsigned scale,
+                                  unsigned char *scratch,unsigned char *note,unsigned count,unsigned scale,
                                   int ca_applied,int (*stop_requested)(void))
 {
     z72_u32 file[10],root,note_at,note_bytes;
     int packed;
     if (!card_open(file,source->path)) return MERGE_FILE_ERROR;
     unsigned status=MERGE_LAYOUT_ERROR;
-    void *note_owner=0;
     const unsigned prefix=source->strip,width=MERGE_WIDTH*scale,height=MERGE_HEIGHT*scale;
     if (!nx_find_note(nx_scan,file,&note_at,&note_bytes,&root,&packed) || !packed) goto close;
     unsigned note_header_bytes=((note_bytes+NEFX_NOTE_GROWTH+1u)&~1u)+NEFX_RESULT_BYTES;
@@ -137,6 +127,7 @@ static unsigned nefx_write_header(int output,const struct merge_source *source,
     if (sub_count<2 || sub_count>8 || !nx_match(subs,4,sub_count) ||
         subs_at<8 || subs_at>prefix || sub_count*4>prefix-subs_at ||
         !nx_read(file,subs_at,dirs->values,sub_count*4)) goto close;
+    for (unsigned i=sub_count*4;i<sizeof(dirs->values);++i) dirs->values[i]=0;
     for (unsigned i=0;i<sub_count;++i) {
         unsigned at=nx_u32(dirs->values+4*i);
         if (at<8 || at>=prefix) goto close;
@@ -160,11 +151,6 @@ static unsigned nefx_write_header(int output,const struct merge_source *source,
         nx_put(entry+8,nefx->preview_offset+NEFX_PREVIEW_BYTES,4);
     } else if (!nefx_prefix_values(dirs->image,prefix,0)) goto close;
 
-    unsigned char *note=nx_alloc(note_header_bytes,&note_owner);
-    if (!note) {
-        status=MERGE_MEMORY_ERROR;
-        goto close;
-    }
     if (!nx_read(file,note_at,note,note_bytes) || !nefx_expand_note(note,note_bytes,width,height,count))
         goto close;
 
@@ -221,47 +207,8 @@ static unsigned nefx_write_header(int output,const struct merge_source *source,
         merge_write(output,dirs->root,root_bytes) && nefx_write_zeros(output,scratch,pad))
         status=0;
 close:
-    if (note_owner) CALL(0x1034fe7fu,void,void *)(note_owner);
     if (!nx_close(file) && !status) status=MERGE_FILE_ERROR;
     return status;
-}
-
-static unsigned nefx_linear_sample(const unsigned short *samples,unsigned i,unsigned repeated)
-{
-    return samples[i]>>(repeated+(i==1));
-}
-
-static void nefx_preview_band(struct merge_nefx *nefx,const unsigned short *band,unsigned rows,
-                              unsigned scale,unsigned repeated)
-{
-    /* Sample the corrected linear image at the center of each preview cell. */
-    unsigned width=MERGE_WIDTH*scale,height=MERGE_HEIGHT*scale;
-    while (nefx->next_preview_row<NEFX_PREVIEW_H) {
-        unsigned y=(2*nefx->next_preview_row+1)*height/(2*NEFX_PREVIEW_H);
-        if (y>=nefx->rows+rows) break;
-        const unsigned short *row=band+(y-nefx->rows)*width*3;
-        unsigned char *dest=nefx->preview+NEFX_PREVIEW_HEADER+6*NEFX_PREVIEW_W*nefx->next_preview_row++;
-        for (unsigned x=0;x<NEFX_PREVIEW_W;++x) {
-            const unsigned short *pixel=row+3*((2*x+1)*width/(2*NEFX_PREVIEW_W));
-            for (unsigned c=0;c<3;++c) nx_put(dest+6*x+2*c,nefx_linear_sample(pixel,c,repeated),2);
-        }
-    }
-    nefx->rows+=rows;
-}
-
-static unsigned nefx_pack_band(unsigned short *band,unsigned pixels,unsigned repeated)
-{
-    /* Preserve the RAW black level and white balance stored in the MakerNote. */
-    for (unsigned i=0;i<pixels;++i)
-        for (unsigned c=0;c<3;++c) band[3*i+c]=(unsigned short)nefx_linear_sample(band+3*i,c,repeated);
-    unsigned char *dest=(unsigned char *)band;
-    /* Compact forward in the same buffer after loading all four input samples. */
-    for (unsigned i=0;i<pixels*3;i+=4,dest+=7) {
-        unsigned a=band[i],b=band[i+1],c=band[i+2],d=band[i+3];
-        nx_put(dest,a|(b<<14)|(c<<28),4);
-        nx_put(dest+4,(c>>4)|(d<<10),3);
-    }
-    return pixels*21/4;
 }
 
 static int nefx_finish_preview(const char *temp,struct merge_nefx *nefx,unsigned scale,

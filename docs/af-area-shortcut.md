@@ -22,13 +22,13 @@ For troubleshooting, **Setup → Export log** includes `[af_area_hold]`. The one
 
 ### Cycle AF-area mode
 
-1. Highlight **Cycle AF-area mode** and press Right or OK. Each button has its own list. All nine areas start checked on an unassigned button.
+1. Highlight **Cycle AF-area mode** and press Right or OK. Each button has its own list. All areas start checked on an unassigned button.
 2. Use Up and Down to highlight an area. Press Right or OK to toggle its checkmark. Keep at least one area checked.
 3. Select **Done** at the top and press OK to replace the previous assignment. Press Left to leave without changing it.
 
 For example, check only **Single-point AF**, **Wide-area AF (L)** and **Auto-area AF** on Fn1. Starting at Single-point, three presses select Wide L, Auto-area and Single-point in turn. Fn2 can have a different list.
 
-The cycle follows the order below, starting after the current area even when it is unchecked. It skips areas unavailable in the current focus mode. Pinpoint requires AF-S. Dynamic-area and Subject tracking require AF-C. If no other checked area is available, nothing changes. The [subject preference](af-detection.md#english) is preserved.
+The cycle follows the order shown in the area list, starting after the current area even when it is unchecked. It skips areas unavailable in the current focus mode. Pinpoint requires AF-S. Dynamic-area and Subject tracking require AF-C. If no other checked area is available, nothing changes.
 
 ### AF 区域模式 + AF-ON
 
@@ -48,16 +48,20 @@ The cycle follows the order below, starting after the current area even when it 
 2. 按上下键移动光标，按右键或 OK 勾选或取消勾选。至少保留一个区域。
 3. 选择顶部的「完成」并按 OK 保存。按左键退出可保留原分配。
 
-按下按钮后，从当前区域开始按下表顺序循环，自动跳过当前对焦模式不可用的区域。微点 AF 仅用于 AF-S，动态区域 AF 和主体跟踪仅用于 AF-C。若没有其他可用选项则保持原区域。[主体选择](af-detection.md)保持不变。
+按下按钮后，从当前区域开始按列表顺序循环，自动跳过当前对焦模式不可用的区域。微点 AF 仅用于 AF-S，动态区域 AF 和主体跟踪仅用于 AF-C。若没有其他可用选项则保持原区域。
 
 ### Available areas / 可选区域
+
+The ten area choices use the shared [AF Detection options](af-detection.md#english) setting. Choose a subject there or in the [two-row photo i menu](photo-af-area.md#english). Wide S, L, C1, C2 and Auto-area use it. Other areas suspend detection and preserve your choice.
+
+十个区域选项共用[AF 主体识别选项](af-detection.md)。也可在[照片 i 菜单](photo-af-area.md)下排选择主体。宽区域 S、L、C1、C2 和自动区域沿用该设定。其他区域暂停识别，保留原选择。
 
 | AF area / 区域 | Choices / 选项 |
 | --- | --- |
 | Pinpoint / 微点 | Pinpoint AF / 微点 AF |
 | Single-point / 单点 | Single-point AF / 单点 AF |
-| Dynamic-area / 动态区域 | Dynamic-area AF / 动态区域 AF |
-| Wide-area / 宽区域 | S, L / S、L |
+| Dynamic-area / 动态区域 | [S, M (AF-C) / S、M（仅 AF-C）](photo-af-area.md) |
+| Wide-area / 宽区域 | S and L / S、L |
 | Custom wide-area / 自定义宽区域 | [C1, C2 / C1、C2](custom-wide-area-af.md) |
 | Subject tracking / 主体跟踪 | [Subject tracking in photo AF-C / 照片 AF-C 主体跟踪](subject-tracking.md) |
 | Auto-area / 自动区域 | Auto-area AF / 自动区域 AF |
@@ -74,9 +78,9 @@ The cycle follows the order below, starting after the current area even when it 
 - 只有「AF 区域模式 + AF-ON」会启动自动对焦。把 AF-ON 改为其他区域快捷功能后，该键不再执行原来的 AF-ON 动作。
 - 适用于照片 LCD 和取景器取景。菜单、回放、参数信息页、放大取景及视频保留原厂按键行为。继续遵守原厂 AF 区域可用性规则，包括微点及动态区域与对焦模式之间的限制。
 
-On the module card, `EXTENSIONS/AFAREA.CFG` stores the original five button assignments, `EXTENSIONS/AFKEYS.CFG` stores the playback, release mode, and delete assignments, and `EXTENSIONS/AFNAV.CFG` stores the multi-selector and OK assignments added in v0.38.0. Legacy area/subject assignments select the corresponding Wide-area AF (L) or Auto-area AF. Choose the shared subject in [AF Detection options](af-detection.md#english).
+On the module card, `EXTENSIONS/AFAREA.CFG` stores the original five button assignments, `EXTENSIONS/AFKEYS.CFG` stores the playback, release mode, and delete assignments, and `EXTENSIONS/AFNAV.CFG` stores the multi-selector and OK assignments added in v0.38.0.
 
-原有五颗键的分配保存在加载卡的 `EXTENSIONS/AFAREA.CFG`，播放键、释放模式键和删除键的分配保存在 `EXTENSIONS/AFKEYS.CFG`。v0.38.0 新增的方向按钮和 OK 的分配保存在 `EXTENSIONS/AFNAV.CFG`。旧的带主体快捷键会选择对应的宽区域 AF（L）或自动区域 AF。请在 [AF 主体识别选项](af-detection.md) 中选择主体。
+原有五颗键的分配保存在加载卡的 `EXTENSIONS/AFAREA.CFG`，播放键、释放模式键和删除键的分配保存在 `EXTENSIONS/AFKEYS.CFG`。v0.38.0 新增的方向按钮和 OK 的分配保存在 `EXTENSIONS/AFNAV.CFG`。
 
 `AFHOLD.CFG` stores the area for **AF-area mode + AF-ON** as one stable area ID per f2 control. Zero means unassigned. The temporary area change leaves the saved C1, C2 and Subject tracking selections intact.
 
@@ -84,7 +88,9 @@ On the module card, `EXTENSIONS/AFAREA.CFG` stores the original five button assi
 
 The cycle lists use `AFCYCLE.CFG` in the [settings folder](quick-start.md#settings-folder). Each button has a separate mask keyed by the existing area IDs. Zero means unassigned. The fixed-area files keep their previous format. Reassigning a button through f2 replaces its previous function, including any previous cycle for that button.
 
-循环列表保存在[配置目录](quick-start.md#配置目录)中的 `AFCYCLE.CFG`。每颗按键单独保存，零表示未分配。固定区域配置文件沿用原格式。重新分配按键将替换该键原来的功能。
+Older fixed targets and cycle lists can include several subject variants of the same area. They resolve to one Wide L or Auto-area entry on this branch. Check the shared subject before using a shortcut.
+
+循环列表保存在[配置目录](quick-start.md#配置目录)中的 `AFCYCLE.CFG`。每颗按键单独保存，零表示未分配。固定区域配置文件沿用原格式。旧配置中带不同主体的同一区域合并为宽区域 L 或自动区域，使用共用的主体设置。重新分配按键将替换该键原来的功能。
 
 ## AF-area mode + AF-ON verification / AF 区域模式 + AF-ON 验证
 
@@ -98,6 +104,9 @@ In QEMU, the f2 menu retained Wide-area AF (L) when the rear button assignment w
 
 ## Cycle AF-area mode verification / 循环切换 AF 区域模式验证
 
+循环切换功能已在 Z 7 II 实机验证。 Cycle AF-area mode was verified on a Nikon Z 7 II.
+
+
 On December 23, 2026, the tester confirmed that **Cycle AF-area mode** worked on a Nikon Z 7 II with fork build `v0.42.0+lab.6` and host `1.70-r5`.
 
 In QEMU, the f2 menu loaded a saved list, updated checkmarks on both pages and retained the edited list after **Done**. A separate ARM test with simulated camera services checked all 512 possible selection masks in AF-S and AF-C, including the empty mask that the menu prevents users from saving.
@@ -105,6 +114,10 @@ In QEMU, the f2 menu loaded a saved list, updated checkmarks on both pages and r
 2026 年 12 月 23 日，测试者确认 **循环切换 AF 区域模式** 在 Nikon Z 7 II 实机上工作正常，使用本分支的 `v0.42.0+lab.6` 模块和 `1.70-r5` 主机固件。
 
 QEMU 验证了 f2 菜单读取已保存的列表、两页勾选标记的更新，以及选择「完成」后重新打开列表时保留更改。独立的 ARM 测试使用模拟的相机服务，在 AF-S 和 AF-C 下分别检查了全部 512 种组合，包括菜单不允许保存的空列表。
+
+| Fn2 分配 / Fn2 assignment | AF 区域勾选 / AF-area checklist |
+| --- | --- |
+| ![Fn2 已分配「循环切换 AF 区域模式」 / Fn2 assigned to Cycle AF-area mode](images/af-area-shortcut/cycle-assignment-fn2.png) | ![循环列表分别显示宽区域 L、宽区域 L－人物和宽区域 L－动物 / The cycle list shows separate Wide-area L, L-people and L-animals entries](images/af-area-shortcut/cycle-area-checklist.png) |
 
 ## Earlier fixed-area shortcut verification / 原有固定区域快捷键验证
 

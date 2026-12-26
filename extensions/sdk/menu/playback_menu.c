@@ -30,6 +30,7 @@ int z72_playback_menu_prepare(z72_open_setup_choice open,struct z72_menu_page *f
     u32 middle=z72_features_menu_rows(Z72_PLAYBACK_GROUP,added+top);
     added_count=top+middle;
     if (!added_count) return 1;
+    if (added_count>Z72_MENU_EXTRA_ROWS) return 0;
     const u32 *header=(const u32 *)ROOT,*maps=(const u32 *)0x117c3464u;
     const u32 (*rows)[7]=(const u32 (*)[7])0x117bae48u;
     if (header[0]!=0x1002u || header[3]!=(u32)rows || header[4]!=(u32)maps || header[5]!=0x8000bu ||

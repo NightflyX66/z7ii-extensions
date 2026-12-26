@@ -64,7 +64,7 @@ enum {
     CFB_PITCH=2080u, CFB_PACKED_PITCH=1038u, FRAME_LINES=SENSOR_MODE+0x94u, LINE_CLOCKS=SENSOR_MODE+0x9cu,
     SENSOR_RESTART=0x01u, SENSOR_REFRESH=0x1cu, SENSOR_REPLAY=0x20u, SENSOR_STOP=0x40u,
     FX_HD_SENSOR_MODE=9u, MENU_SENSOR_MODE=11u, OG_STANDBY_TYPE=0x1du, STANDBY_CLASS=6u, RECORD_CLASS=11u,
-    VIEW_FRAMES=2u*RAW_SLOT_COUNT,
+    STILL_REQUEST=0x100u|RECORD_CLASS, VIEW_FRAMES=2u*RAW_SLOT_COUNT,
     ENC_WIDTH=1920u, ENC_HEIGHT=1080u
 };
 enum {IDLE, PRIME, STARTING, WIDE, RESTORED, DECLINED, SUSPENDED};
@@ -132,7 +132,14 @@ static u32 replay_capture_request(u32 request)
         if (known_ram(capture,0x2f90u) && BYTE(capture)==1u && !BYTE(capture+1u) &&
             BYTE(capture+0x4d4u)==4u && BYTE(capture+0x4d5u)==1u && BYTE(capture+0x4d6u)==og_active_rate()->sensor) {
             if (type==OG_STANDBY_TYPE) target=STANDBY_CLASS;
-            else if (type==RAW_TYPE) target=RECORD_CLASS;
+            else if (type==RAW_TYPE) {
+                /* 0x103193ec selects the same class for REC states 1..5 and
+                 * for a pending movie still (0x103298f6). Latch the cause
+                 * before the sensor task waits for the channels to stop. */
+                const u32 rec=BYTE(0xb1868b02u);
+                const int still=(rec<1u || rec>5u) && CALL(0x103298f7u,int,void)();
+                target=still ? STILL_REQUEST : RECORD_CLASS;
+            }
         }
         store(&replay_class,target);
     }
@@ -585,6 +592,14 @@ __attribute__((used,noinline)) static void resume_replay(u32 driver,u32 delay)
     const int menu_return=target==STANDBY_CLASS && load(&state)==SUSPENDED && !load(&deadline);
     if (enter_standby_view(waited,target)) return;
     if (replay_return_window(waited)) return;
+    /* A standby shutter uses stock FHD through JPEG completion. No encoder
+     * stop follows it. Keep the OG selection for the next class-6 replay. */
+    if (target==STILL_REQUEST && waited && load(&state)==WIDE && !load(&raw_kept) &&
+        !load(&og_stock_requested) && !BYTE(RAW_MOVIE_PHASE) && !BYTE(RAW_ENCODER_PHASE)) {
+        store(&view_frames,0u);
+        store(&deadline,0u);
+        store(&state,SUSPENDED);
+    }
     if (target==RECORD_CLASS && keep_recording_window(waited)) return;
     restore_input(waited!=0u);
     const u32 result=CALL(0x102d9929u,u32,void)();

@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: MIT */
 #include "nef_file.h"
+#include "nef_unpack.h"
 
 #define CALL(a,r,...) ((r (*)(__VA_ARGS__))(a))
 enum { NX_OK=0x043a0080u };
@@ -133,6 +134,13 @@ z72_u32 nx_find_note(unsigned char *nx_scan,z72_u32 *file,z72_u32 *where,z72_u32
 
 void nx_insert(unsigned char *ifd,unsigned tag,z72_u32 size,z72_u32 offset)
 {
+    nx_insert_typed(ifd,tag,7,size,offset);
+}
+
+/* Insert a sorted entry of any TIFF type. The caller owns the space for one
+ * more entry and rewrites the next-IFD word after its last insertion. */
+void nx_insert_typed(unsigned char *ifd,unsigned tag,unsigned kind,z72_u32 count_or_size,z72_u32 value)
+{
     unsigned count=nx_u16(ifd),i=count;
     unsigned char *e=ifd+2+NX_ENTRY*count;
     while (i && nx_u16(e-NX_ENTRY)>tag) {
@@ -141,9 +149,9 @@ void nx_insert(unsigned char *ifd,unsigned tag,z72_u32 size,z72_u32 offset)
         --i;
     }
     nx_put(e,tag,2);
-    nx_put(e+2,7,2);
-    nx_put(e+4,size,4);
-    nx_put(e+8,offset,4);
+    nx_put(e+2,kind,2);
+    nx_put(e+4,count_or_size,4);
+    nx_put(e+8,value,4);
     nx_put(ifd,count+1,2);
 }
 
@@ -171,13 +179,5 @@ int nx_relocate(unsigned char *ifd,z72_u32 first,z72_u32 size,unsigned pointer_t
 
 void nx_unpack_packed(unsigned short *pixels,const unsigned char *input,unsigned rows)
 {
-    for (unsigned y=0;y<rows;++y) {
-        const unsigned char *packed=input+y*NX_ROW_BYTES;
-        for (unsigned x=0;x<NX_RAW_WIDTH;x+=4,packed+=7,pixels+=4) {
-            pixels[0]=(packed[0]|(unsigned)packed[1]<<8)&0x3fffu;
-            pixels[1]=((packed[1]>>6)|(unsigned)packed[2]<<2|(unsigned)packed[3]<<10)&0x3fffu;
-            pixels[2]=((packed[3]>>4)|(unsigned)packed[4]<<4|(unsigned)packed[5]<<12)&0x3fffu;
-            pixels[3]=(packed[5]>>2)|(unsigned)packed[6]<<6;
-        }
-    }
+    nx_unpack_packed_rows(pixels,input,rows);
 }

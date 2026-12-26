@@ -6,9 +6,13 @@
 
 简体中文 · [English](README.en.md)
 
-[图文安装指南](docs/quick-start.md) · [下载发布包](https://github.com/JKWTCN/z7ii-extensions/releases/latest) · [功能索引](#功能索引) · [常见问题](#常见问题) · [反馈问题](#反馈问题) · [版本记录](Version.md) · [构建](#构建)
+[图文安装指南](docs/quick-start.md) · [下载发布包](https://github.com/JKWTCN/z7ii-extensions/releases) · [功能索引](#功能索引) · [常见问题](#常见问题) · [反馈问题](#反馈问题) · [版本记录](Version.md) · [构建](#构建)
 
 </div>
+
+**z8-ui 分支 · v0.45.0 · 宿主 1.70-r5**
+
+此分支保留独立的显示屏与取景器页面、共用的 [AF 主体设置](docs/af-detection.md)、独立的区域和主体图标以及 f2 区域快捷键。下载链接及 `releases/latest` 提供上游原版。使用本分支时请[从源码构建](#构建)，使用 `artifacts/card-release` 中同一套四个 BIN 文件。
 
 Z7II Extensions 是基于尼康原厂 **C 1.70** 的开源扩展项目。相机开机时，宿主固件从存储卡加载原生 C 模块。安装兼容的宿主后，日常更新只需更换卡上的文件。扩展功能可以从原厂拍摄菜单、i 菜单和自定义按键进入。
 
@@ -21,27 +25,22 @@ Z7II Extensions 是基于尼康原厂 **C 1.70** 的开源扩展项目。相机�
 
 macOS 用户可在本机[构建 Z7II Tools 和五个独立命令行工具](tools/macos/README.md)。相机从存储卡加载扩展，拍摄时无需运行电脑端工具。
 
-| 当前状态                         | 下一步                                                                                                       |
-| -------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| 首次安装，或宿主早于 `1.70-r4` | 按 [图文指南](docs/quick-start.md#刷入宿主固件) 从原厂 C 1.70 升级包生成并安装 `1.70-r5` 宿主，再复制模块。 |
-| 已安装 `1.70-r4`               | 可直接更新主模块。使用下方需要 `1.70-r5` 的功能前，请先升级宿主。                                          |
-| 已安装 `1.70-r5`               | 直接更新卡上文件。使用副模块时，请同时替换主、副模块。                                                       |
+| 当前状态 | 下一步 |
+| --- | --- |
+| 首次安装，或宿主早于 `1.70-r5` | 按[图文指南](docs/quick-start.md#刷入宿主固件)从原厂 C 1.70 升级包生成并安装 `1.70-r5` 宿主，再复制模块。 |
+| 已安装 `1.70-r5` | 一次更新卡上四个 BIN，无需重刷宿主。 |
 
-照片 3D LUT、胶片模拟，以及让鸟类、飞机、车辆 AF 和增强人脸识别使用副 EXPEED 6，都需要 `1.70-r5`。请将同一发布包的 `Z72APP.BIN` 和 `Z72SLV.BIN` 放在同一张卡的根目录。[双 EXPEED 6 实机验证](docs/bird-af.md#双-e6-验证--dual-expeed-6-verification)
-
-[下载模块 ZIP（Releases）](https://github.com/JKWTCN/z7ii-extensions/releases/latest) · [逐个查看发布文件](releases/latest/) · [模块版本](releases/latest/VERSION) · [模块 SHA-256](releases/latest/SHA256SUMS) · [工具 SHA-256](releases/SHA256SUMS)
+[下载标准卡载包](https://github.com/JKWTCN/z7ii-extensions/releases) · [工具 SHA-256](releases/SHA256SUMS)
 
 ### 复制模块
 
 1. 等待写卡结束，关机并取出电池，再取出存储卡。更换或移除模块前都要完整断电。
-2. 解压发布包，把需要的文件直接放到**同一张卡的根目录**。可对照 [卡根目录示例](docs/quick-start.md#复制模块) 检查文件层级。
+2. 解压发布包，将 `Z72APP.BIN`、`Z72MAIN.BIN`、`Z72SLV.BIN` 和 `Z72SMAIN.BIN` 一起放到**同一张卡的根目录**。包内的 `SHA256SUMS` 可用于核对文件。 [卡上文件说明](docs/quick-start.md#复制模块)
 3. 装回卡和电池，等 i 键旁的存储卡访问指示灯熄灭后再开机。
 
 | 文件                                        | 用途                                                                                      |
 | ------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| [Z72APP.BIN](releases/latest/Z72APP.BIN)     | 必需的主模块。无需副模块或配套资源时可单独复制。                                          |
-| [Z72SLV.BIN](releases/latest/Z72SLV.BIN)     | `1.70-r5` 的副 EXPEED 6 模块，需搭配主模块。                                            |
-| [Z72NPCAL.BIN](releases/latest/Z72NPCAL.BIN) | [风味灵活颜色](docs/flexible-color.md) 校准文件。兼容的 NP3 预设放在同卡的 `CUSTOMPC/`。 |
+| `Z72NPCAL.BIN` | [风味灵活颜色](docs/flexible-color.md) 校准文件。兼容的 NP3 预设放在同卡的 `CUSTOMPC/`。 |
 | `SHUTTER1.WAV` 至 `SHUTTER5.WAV`        | 五个 [自定义快门声](docs/shutter-sound.md) 示例，可按需复制。                              |
 
 ### 查看模块和宿主固件版本
@@ -60,15 +59,16 @@ macOS 用户可在本机[构建 Z7II Tools 和五个独立命令行工具](tools
 
 | 功能                                                             | 说明                                                                                                 |
 | ---------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| [照片 AF 区域模式](docs/photo-af-area.md) | 在 i 菜单分两排选择区域和主体，宽区域 S 支持主体识别，AF-C 可选动态区域 S／M |
 | [鸟类 AF](docs/bird-af.md)                                        | 在自动区域或宽区域搜索鸟身、鸟头和鸟眼，眼点不可靠时沿用鸟头位置                                     |
 | [增强人脸识别](docs/enhanced-face-detection.md)                   | 在原厂识别基础上补检人头、人脸和眼点，支持人物自动区域、宽区域和 C1／C2                              |
-| [增强动物识别](docs/enhanced-animal-detection.md)                 | 实验性猫狗头部补检，提供关、猫、狗三种模式，需要 1.70-r5 和配对主、副模块                                          |
+| [增强动物识别](docs/enhanced-animal-detection.md)                 | 统一开关启用猫狗头部和双眼补检，原厂动物识别优先                                                           |
 | [主体识别 AF 防遮挡](docs/subject-af-shield.md)                   | 照片 AF-S、AF-C 核对主体内部的测距点，减少树枝等前景干扰，默认关闭                                   |
 | [飞机 AF](docs/aircraft-af.md)                                    | 照片 AF-S／AF-C 飞机识别，支持自动区域、宽区域及 C1／C2，附离线评估数据                              |
 | [车辆 AF](docs/vehicle-af.md)                                     | 照片 AF-S／AF-C 车辆识别，支持自动区域、宽区域及 C1／C2，附离线评估数据                              |
 | [多主体识别框与宽区域主体切换](docs/subject-af-multiple-boxes.md) | 照片自动区域、宽区域 L、C1／C2 显示多主体和双眼框，宽区域可用方向键或 f2 分配切换主体                |
-| [自定义宽区域 AF（C1/C2）](docs/custom-wide-area-af.md) | 独立调整两个照片 AF 区域的宽度和高度 |
-| [AF 主体识别选项](docs/af-detection.md) | 为宽区域 AF（L）、C1、C2 和自动区域 AF 选择同一种主体或关闭识别 |
+| [自定义宽区域 AF（C1/C2）](docs/custom-wide-area-af.md) | 分别调整两个照片 AF 区域的宽度和高度 |
+| [AF 主体识别选项](docs/af-detection.md) | 在照片拍摄菜单或双行 i 菜单为宽区域 S、L、C1、C2 和自动区域选择共用的主体 |
 | [主体跟踪](docs/subject-tracking.md)                              | 照片 AF-C 下直接用半按快门或 AF-ON 开始跟踪，重启自动恢复瞄准框                                      |
 | [遮挡后找回主体](docs/focus-improvements.md)                      | 主体短暂遮挡后辅助找回，照片拍摄菜单提供开关，默认关闭                                               |
 | [AF-C 合焦反馈](docs/afc-focus-feedback.md)                       | 照片 AF-C 合焦时对焦框变绿。蜂鸣音可按 AF-S 或 AF-C 筛选，AF-C 默认每次半按快门或按住 AF-ON 只响一次 |
@@ -79,13 +79,18 @@ macOS 用户可在本机[构建 Z7II Tools 和五个独立命令行工具](tools
 | 功能                                          | 说明                                                                                                                                                        |
 | --------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | [预拍摄](docs/jpeg-pre-capture.md)             | 半按快门或按 AF-ON 开始缓存，支持 JPEG、RAW＋JPEG 和 RAW，可选 0.3、0.5、0.7 或 1 秒                                                                        |
+| [释放模式](docs/user-settings.md#释放模式)     | AUTO、P、S、A、M 共用一份设置，开机时恢复单张、连拍档位或自拍及其延迟。 |
 | [肩屏长曝光倒计时](docs/shoulder-countdown.md) | 使用 `1.70-r5` 宿主时，1″–30″ 的普通定时曝光自动显示剩余秒数                                                                                           |
+| [自拍指示灯](docs/self-timer-lamp.md)          | 可关闭自拍倒计时期间的绿色指示灯，不影响 AF 辅助照明、防红眼或自拍提示音。默认开启。                                                                   |
 | [陷阱对焦](docs/trap-focus.md)                 | 合焦后自动拍摄，支持按键启动、持续检测和每次拍摄张数。非 CPU 镜头可用电子测距触发                                                                           |
 | [自动拍摄](docs/auto-capture.md)               | 按主体大小、运动方向和速度触发对焦及连拍，可设目标区域、张数和间隔                                                                                          |
 | [像素变化拍摄](docs/pixel-shift.md)            | 移位拍摄 4／8／16／32 张 14 位未压缩 NEF，可在机内或尼康工坊合成                                                                                            |
+| [高级像素偏移合成](docs/advanced-pixel-shift/README.md) | 支持 Fast、Adaptive 两种高级 DNG。机内六种格式支持双 E6 合成 |
+| [镜头元数据](docs/advanced-pixel-shift/LENS_METADATA.md) | 「补写照片镜头品牌」可按可识别的型号补写新拍 NEF 和 JPEG 的空白 LensMake，默认关闭 |
 | [照片 3D LUT](docs/3d-lut.md)                  | 用 [Windows 转换器](releases/cube-to-lut.exe) 生成同名文件对，放入加载卡的 `LUT/`。L01–L16 支持 ISP 取景预览、256³ JPEG 直出、基础照片风格选择及强度调节 |
 | [胶片模拟](docs/film-simulation.md)            | 原厂优化校准和 3D LUT 的 JPEG 均可添加胶片颗粒，可调强度、粗细和中间调偏向                                                                                  |
 | [柔光](docs/soft-glow.md)                      | 可独立为 JPEG 添加黑柔或白柔，强度分弱、中、强三档                                                                                                          |
+| [皮肤柔和](docs/skin-softening.md) | 按本次曝光的脸框局部柔化 JPEG 主图，可选关闭、低、标准、高 |
 | [风味灵活颜色](docs/flexible-color.md)         | 在照片 i 菜单中预览加载卡上的 NP3 预设，使用独立的 B 插槽，开机恢复上次选择                                                                                 |
 | [静音拍摄快门声音](docs/shutter-sound.md)      | 从加载卡读取自定义 WAV，支持试听、五档音量和连拍播放设置                                                                                                    |
 
@@ -94,14 +99,15 @@ macOS 用户可在本机[构建 Z7II Tools 和五个独立命令行工具](tools
 | 功能                                               | 说明                                                                                                                                          |
 | -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
 | [构图辅助](docs/composition-reference.md)           | 六格预览选图，支持从浏览器编辑上传，按键在照片取景中叠加参考图并可调整不透明度                                                                |
-| [取景区域](docs/viewfinder-area.md)                 | LCD 和 EVF 支持七种照片取景遮幅，包括 65:24 XPAN。可开启图片裁切，让 JPEG 按所选画幅出图，并在 NEF 保存可撤销的裁切框                         |
+| [取景区域](docs/viewfinder-area.md)                 | LCD 和 EVF 支持七种照片取景遮幅，包括 65:24 XPAN。开启图片裁切后，JPEG 主图和 JPG／NEF 内嵌预览按所选画幅裁切，NEF 保留 RAW 像素和可撤销的裁切框                         |
 | [星光视图](docs/starlight-view.md)                  | 在照片实时取景中提亮暗部，方便暗光构图                                                                                                        |
 | [照片拍摄加亮显示](docs/photo-highlights.md)        | LCD 与取景器的独立照片斑马纹，支持两种图案和八档阈值                                                                                          |
 | [曝光图表与水平仪](docs/histogram-horizon.md)       | 照片取景和视频待机、录制可选直方图或亮度波形图。照片水平仪页支持图表同显                                                                      |
 | [水平仪样式](docs/virtual-horizon.md)               | 设定菜单可选中央 Type A、边缘标尺 Type B 和原厂 Type C，右侧显示当前样式                                                                      |
 | [取景网格](docs/framing-grid.md)                    | 关闭、2×2、3×3、4×4、黄金分割，支持保存设置                                                                                                |
-| [后屏竖拍界面](docs/portrait-ui.md)                 | 照片／视频拍摄信息、音频电平、i 菜单和直方图随相机方向转正                                                                                    |
+| [竖拍界面](docs/portrait-ui.md)                     | 照片和视频 i 菜单在后屏和取景器中随相机方向转正，后屏拍摄信息、音频电平和直方图也会旋转                                                       |
 | [自定义 DISP 页面](docs/custom-disp.md) | 后屏和取景器各有四个可自定义的照片页面，可分别开关基本和详细拍摄信息。后屏还支持原厂参数信息页。 |
+| [简易曝光补偿显示](docs/custom-disp.md#simple-exposure-comp-display) | 在 ± 图标旁显示曝光补偿值，归零时仍显示 `0.0Ev`。照片和视频拍摄菜单可分别开启，默认均关闭，沿用原厂显示。 |
 | [焦距显示](docs/focal-length.md) | 手动变焦镜头的实时焦距（需电子通信），自定义照片页面中归入详细拍摄信息 |
 | [手动对焦距离](docs/focus-distance.md)              | 跟随原厂距离条显示米数或 `∞`，支持 MF、AF-S、AF-C 转环和后屏竖拍                                                                           |
 | [非 CPU 镜头合焦辅助](docs/non-cpu-focus-assist.md) | 后屏和 EVF 显示框内清晰度，电子测距默认开启，可在中央附近提示前焦或后焦，合焦时显示绿框。支持尼康和反向旋向、f2 长按切换及可常显的 N/R 提示。 |
@@ -130,7 +136,8 @@ macOS 用户可在本机[构建 Z7II Tools 和五个独立命令行工具](tools
 | [我的菜单](docs/my-menu.md)                               | 在原厂「我的菜单」中收藏、删除和排序扩展项，收藏和顺序保存在模块加载卡              |
 | [U1、U2、U3 扩展设置](docs/user-settings.md)              | 通过原厂菜单按档保存和重设照片与视频扩展设置                                        |
 | [屏幕截图](docs/screen-capture.md)                        | 在 f2 分配按键，单按保存菜单、实时取景或回放画面，可选 JPEG、BMP 或同时保存两种格式 |
-| [菜单帮助与数值显示](docs/menu-help.md)                   | 五项照片扩展支持机内 `?` 帮助，相关设置用原厂样式的图片显示当前值                 |
+| [菜单惯性滚动](docs/menu-scroll.md)                       | 在设定菜单开启「优雅动画」后，竖向列表可连续滑动，轻触即可停下。默认关闭                         |
+| [菜单帮助与数值显示](docs/menu-help.md)                   | 照片拍摄和设定菜单提供机内 `?` 帮助，部分设置以原厂样式的图片显示当前值             |
 | [菜单本地化](docs/menu-localization.md)                   | 扩展设置支持简体中文、繁体中文和英文标签                                            |
 | [导出日志](docs/firmware-version.md#导出日志--export-log) | 将启动、对焦框和录像等诊断信息保存到模块加载卡                                      |
 
@@ -138,10 +145,12 @@ macOS 用户可在本机[构建 Z7II Tools 和五个独立命令行工具](tools
 
 | 功能                                     | 说明                                                                                   |
 | ---------------------------------------- | -------------------------------------------------------------------------------------- |
+| [播放和菜单保持 LCD 显示](docs/lcd-hold.md) | 在设定菜单中分别开启。遮住眼感应器时，播放画面或 MENU 菜单仍显示在后屏上。按 `?` 查看帮助。 |
 | [倒置照片回放](docs/inverted-playback.md) | JPG／NEF 自动转正，播放菜单提供独立开关，默认开启                                      |
 | [连拍分组回放](docs/burst-playback.md)    | 缩略图按连拍分组，全屏用副选择器左右切组、上下逐张查看，重启后保留分组                 |
 | [筛选的播放](docs/filtered-playback.md)   | 按保护状态、影像类型、评级和日期筛选全屏及缩略图播放                                   |
 | [浏览器相册](docs/browser-gallery.md)     | 浏览 CFexpress／XQD 和 SD 照片，按卡槽、星级、保护状态和日期筛选，下载 JPG／NEF 原文件 |
+| [安卓互传](docs/android-transfer.md) | 在回放 i 菜单发送单张 JPEG，或在设定菜单多选，用手机系统互传接收原图 |
 | [FTP 上传](docs/ftp-upload.md)            | 在同一六宫格勾选两张卡的照片和视频，批量上传，支持 4 MiB 发送缓冲                      |
 | [Wi-Fi 设置](docs/wifi-settings.md)       | 选择地区和 80 MHz 热点开关，支持连接 5 GHz 网络和创建 Wi-Fi 5 热点                     |
 
@@ -151,7 +160,7 @@ macOS 用户可在本机[构建 Z7II Tools 和五个独立命令行工具](tools
 
 ### 换了模块，为什么还是旧版本？
 
-两张卡都已就绪且都有 `Z72APP.BIN` 时，宿主优先加载 **SD 卡**。如果只更新了 CFexpress 卡，请先在版本页检查是否显示 `BIN: SD`。实测从 CFexpress 卡加载更快，想从这张卡启动时，可在完整断电后移走 SD 卡上的主模块。
+两张卡都已就绪且都有 `Z72APP.BIN` 时，宿主优先加载 **SD 卡**。如果只更新了 CFexpress 卡，请先在版本页检查是否显示 `BIN: SD`。实测从 CFexpress 卡加载更快，想从这张卡启动时，可在完整断电后移走 SD 卡上的 `Z72APP.BIN`。
 
 要临时停用扩展，请完整断电后移走两张卡上的 `Z72APP.BIN`。宿主固件仍保留在机身中。
 
@@ -206,14 +215,13 @@ macOS 用户可在本机[构建 Z7II Tools 和五个独立命令行工具](tools
 构建组合模块需要 Python 3.12，以及 PATH 中的 LLVM `clang`、`ld.lld`。Clang 须支持 `#embed`。请选择尚未存在的输出文件。
 
 ```powershell
-python -B extensions/build_modules.py --output artifacts/Z72APP.BIN
+python -B extensions/build_modules.py --output artifacts/release-modules/Z72APP.BIN --slave-output artifacts/release-modules/Z72SLV.BIN
+python -B tools/build_ad_card_host.py --baseline releases/latest --modules-dir artifacts/release-modules --output-dir artifacts/card-release
 ```
-
-同时构建副 E6 模块时，添加 `--slave-output artifacts/Z72SLV.BIN`。
 
 `host/` 为宿主源码，`extensions/plugins/` 为功能实现，`extensions/sdk/` 为模块 SDK，包含共享接口和链接脚本。 [构建清单](extensions/build_modules.py)
 
-`1.70-r4` 宿主支持最大 **4 MiB 的 `Z72APP.BIN` 文件**，镜像与 BSS 合计最大 **12 MiB**。
+第一条命令构建主、副功能镜像。第二条生成两个卡载入口，并将四个 BIN、配套资源及校验文件写入标准卡载包目录。 [包内文件说明](docs/card-installation.md)
 
 ### 宿主固件
 
@@ -242,4 +250,4 @@ python -B tools/build-master.py --stock-package "path/to/original/Z7_2_0170.bin"
 
 ## 许可证
 
-采用 [MIT 许可证](LICENSE)，版权所有 © 2026 JKWTCN。「陷阱对焦」「静音拍摄快门声音」「筛选的播放」和「浏览器相册」使用的补充字形采用单独的[字体许可证](releases/menu-font-license.txt)。
+采用 [MIT 许可证](LICENSE)，版权所有 © 2026 JKWTCN。「陷阱对焦」「静音拍摄快门声音」「筛选的播放」和「浏览器相册」使用的补充字形采用单独的[字体许可证](releases/menu-font-license.txt)。高级像素偏移合成的镜头表含有源自 Lensfun 数据库的数据，采用 CC BY-SA 3.0 许可，详见 [NOTICE](NOTICE)。

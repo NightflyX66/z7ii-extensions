@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Proposed changes to Lensfun data/db/misc.xml (https://github.com/lensfun/lensfun), in the
+  format of that file. Not merged into this project's table from here (gen_lens_table.py reads
+  only data/lensfun/*.xml); the same numbers are in ../viltrox_14mm_vignetting.xml and
+  ../viltrox_35mm_f1.2_lab_z.xml, whose comments give the sources, methods and limits.
+
+  1. "Viltrox AF 14mm f/4.0 Z/FE": the existing entry (misc.xml, distortion from Lensfun issue
+     #2859) with one vignetting line added.
+  2. "Viltrox AF 35mm f/1.2 LAB Z": new entry, vignetting only.
+
+  Licence: CC BY-SA 3.0 (https://creativecommons.org/licenses/by-sa/3.0/), the licence of the
+  Lensfun database. The distortion line of entry 1 is Lensfun's own data (the Lensfun project
+  and its contributors).
+-->
+<lensdatabase version="2">
+
+    <lens>
+        <maker>Viltrox</maker>
+        <model>Viltrox AF 14mm f/4.0 Z/FE</model>
+        <model lang="en">Viltrox AF 14mm f/4.0</model>
+        <mount>Nikon Z</mount>
+        <mount>Sony E</mount>
+        <cropfactor>1.0</cropfactor>
+        <calibration>
+            <!-- Taken with Nikon Z6M3 -->
+            <distortion model="ptlens" focal="14" a="0.03431" b="-0.11264" c="0.09647"/>
+            <!-- Vignetting taken with Sony ILCE-7, f/10, single scene (sand under overcast sky), camera shading compensation removed -->
+            <vignetting model="pa" focal="14" aperture="10" distance="1000" k1="-2.24290" k2="2.54581" k3="-1.16993"/>
+        </calibration>
+    </lens>
+
+    <lens>
+        <maker>Viltrox</maker>
+        <model>Viltrox AF 35mm f/1.2 LAB Z</model>
+        <model lang="en">Viltrox AF 35mm f/1.2 LAB</model>
+        <mount>Nikon Z</mount>
+        <cropfactor>1.0</cropfactor>
+        <calibration>
+            <!-- Vignetting: lens data recorded by a Nikon Z 8 (NEF VignetteInfo), converted to pa -->
+            <vignetting model="pa" focal="35" aperture="1.2" distance="10" k1="-2.43263" k2="3.04516" k3="-1.42860"/>
+            <vignetting model="pa" focal="35" aperture="1.2" distance="1000" k1="-2.43263" k2="3.04516" k3="-1.42860"/>
+            <vignetting model="pa" focal="35" aperture="1.4" distance="10" k1="-0.26507" k2="-1.33375" k3="0.89463"/>
+            <vignetting model="pa" focal="35" aperture="1.4" distance="1000" k1="-0.26507" k2="-1.33375" k3="0.89463"/>
+            <vignetting model="pa" focal="35" aperture="1.8" distance="10" k1="-0.79849" k2="0.17112" k3="0.02323"/>
+            <vignetting model="pa" focal="35" aperture="1.8" distance="1000" k1="-0.79849" k2="0.17112" k3="0.02323"/>
+            <vignetting model="pa" focal="35" aperture="2" distance="10" k1="-0.87198" k2="0.46916" k3="-0.15741"/>
+            <vignetting model="pa" focal="35" aperture="2" distance="1000" k1="-0.87198" k2="0.46916" k3="-0.15741"/>
+            <vignetting model="pa" focal="35" aperture="2.5" distance="10" k1="-1.23484" k2="1.33035" k3="-0.60974"/>
+            <vignetting model="pa" focal="35" aperture="2.5" distance="1000" k1="-1.23484" k2="1.33035" k3="-0.60974"/>
+            <vignetting model="pa" focal="35" aperture="2.8" distance="10" k1="-1.07399" k2="1.14441" k3="-0.53923"/>
+            <vignetting model="pa" focal="35" aperture="2.8" distance="1000" k1="-1.07399" k2="1.14441" k3="-0.53923"/>
+            <vignetting model="pa" focal="35" aperture="4" distance="10" k1="-0.14393" k2="-0.16355" k3="-0.04587"/>
+            <vignetting model="pa" focal="35" aperture="4" distance="1000" k1="-0.14393" k2="-0.16355" k3="-0.04587"/>
+            <vignetting model="pa" focal="35" aperture="5.6" distance="10" k1="-0.13382" k2="-0.17740" k3="-0.04090"/>
+            <vignetting model="pa" focal="35" aperture="5.6" distance="1000" k1="-0.13382" k2="-0.17740" k3="-0.04090"/>
+            <vignetting model="pa" focal="35" aperture="8" distance="10" k1="-0.13068" k2="-0.18159" k3="-0.03934"/>
+            <vignetting model="pa" focal="35" aperture="8" distance="1000" k1="-0.13068" k2="-0.18159" k3="-0.03934"/>
+        </calibration>
+    </lens>
+
+</lensdatabase>

@@ -146,16 +146,16 @@ private struct Workspace: View {
             }
             .labelsHidden().pickerStyle(.segmented).controlSize(.large)
             if session.modules {
-                Text(tr("For hosts 1.70-r4 and r5. Photo LUTs and second-processor autofocus require r5. Move the firmware update file off the card first."))
+                Text(tr("Requires host firmware 1.70-r5. Move the firmware update file off the card first."))
                 GroupBox {
                     VStack(alignment: .leading, spacing: 12) {
-                        Label(tr("Main module     Z72APP.BIN"), systemImage: "cpu")
-                        Label(tr("Companion     Z72SLV.BIN"), systemImage: "cpu.fill")
+                        Label(tr("Main     Z72APP.BIN + Z72MAIN.BIN"), systemImage: "cpu")
+                        Label(tr("Companion     Z72SLV.BIN + Z72SMAIN.BIN"), systemImage: "cpu.fill")
                         Divider()
                         Toggle(tr("Include Flexible Color calibration (Z72NPCAL.BIN)"), isOn: $session.calibration)
                     }.padding(10).frame(maxWidth: .infinity, alignment: .leading)
                 }
-                Text(tr("Copy both modules to the same card. Eject it, insert it with the camera off, then power on and check Setup Menu → Custom firmware version for %@. SD takes priority if both cards contain modules.", CameraUpdate.version))
+                Text(tr("Copy all four BIN files to the same card. Eject it, insert it with the camera off, then power on and check Setup Menu → Custom firmware version for %@. SD takes priority if both cards contain modules.", CameraUpdate.version))
                     .foregroundStyle(.secondary)
             } else {
                 inputRow

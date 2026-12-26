@@ -1,0 +1,40 @@
+{
+  "about": ["Lens identity table for gen_lens_table.py (MIT, facts only, no calibration numbers).", "Calibration comes only from the Lensfun-format XML files given with --lensfun, matched by lensfun_model (data/lensfun/*.xml).", "Sources for every field are in docs/advanced-pixel-shift/LENS_METADATA.md, section Implemented."],
+  "lenses": [
+    {
+      "make": "Viltrox",
+      "model": "Viltrox AF 35mm f/1.2 LAB Z",
+      "match": ["Viltrox AF 35mm f/1.2 LAB Z", "Viltrox AF 35mm f/1.2 Z"],
+      "lens_id": 2820,
+      "lens_id_shared": true,
+      "spec": ["35/1", "35/1", "12/10", "12/10"],
+      "constant_serials": [20013077],
+      "lensfun_model": "Viltrox AF 35mm f/1.2 LAB Z",
+      "sources": {
+        "match": "Exif LensModel of Photography Blog Z 8 JPEGs (lens fw 261); the older string from Flickr EXIF pages (docs/advanced-pixel-shift/LENS_METADATA.md, Lens identification sources). Not yet seen in a Z 7II NEF: confirm with exiftool -LensModel; matching ignores case, spaces and /",
+        "lens_id": "Nikon LensData 0x0098 v0802 LensID 2820 in the same JPEGs; exiv2 nikonmn_int.cpp maps 2820 to the Viltrox AF 16mm F1.8",
+        "spec": "Exif LensInfo 35 35 1.2 1.2 in the same JPEGs",
+        "constant_serials": "Exif LensSerialNumber 20013077 on every body seen (Flickr EXIF pages, Photography Blog files)",
+        "calibration": "vignetting only: the lens's own VignetteCoefficient1-3 per aperture (f/1.2 to f/8) as Nikon Z 8 NEFs record them (MakerNote NikonNEFInfo > VignetteInfo), converted to Lensfun pa; data/lensfun/viltrox_35mm_f1.2_lab_z.xml, CC BY-SA 3.0. No distortion or lateral CA data (docs/advanced-pixel-shift/LENS_CALIBRATION.md, Viltrox data)"
+      }
+    },
+    {
+      "make": "Viltrox",
+      "model": "Viltrox AF 14mm f/4.0 Z/FE",
+      "match": ["Viltrox AF 14mm f/4.0 Z"],
+      "lens_id": 0,
+      "lens_id_shared": false,
+      "spec": ["14/1", "14/1", "4/1", "4/1"],
+      "constant_serials": [],
+      "lensfun_model": "Viltrox AF 14mm f/4.0 Z/FE",
+      "sources": {
+        "model": "the Lensfun model name (misc.xml:2942), so Lensfun-based readers match it exactly; same name as extensions/plugins/lens_exif/lens_names.h",
+        "match": "Exif LensModel on Flickr EXIF pages of Z bodies (docs/advanced-pixel-shift/LENS_METADATA.md, Lens identification sources). Not yet seen in a Z 7II NEF: confirm with exiftool -LensModel; matching ignores case, spaces and /",
+        "lens_id": "unknown: no NEF or camera JPEG with the LensData block was found",
+        "spec": "Exif LensInfo 14mm f/4 on the same pages",
+        "constant_serials": "LensSerialNumber 0 is written; zero serials are always skipped",
+        "calibration": "distortion: Lensfun data/db/misc.xml:2940-2951, CC BY-SA 3.0 (data/lensfun/viltrox_14mm_misc.xml), measured on a Z6III, valid for the Z 7II (same mount, full-frame 3:2); vignetting: own measurement on a Sony ILCE-7 raw of the FE version (same optics), f/10, single scene, plus the in-camera shading compensation recorded in that file, CC BY-SA 3.0 (data/lensfun/viltrox_14mm_vignetting.xml); lateral CA not included: the measured frames disagree (docs/advanced-pixel-shift/LENS_CALIBRATION.md, Viltrox data)"
+      }
+    }
+  ]
+}

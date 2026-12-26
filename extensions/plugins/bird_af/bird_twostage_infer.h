@@ -198,19 +198,32 @@ static inline void bird_ts_crop_roi_48(const uint8_t *frame, int cx, int cy, int
     int s = bird_ts_clamp(side, 16, 256);
     int left = bird_ts_clamp(cx - (s >> 1), 0, 384 - s);
     int top  = bird_ts_clamp(cy - (s >> 1), 0, 256 - s);
-    int xs[48];
+    int max_q8 = (s - 1) << 8;
+    uint16_t x0s[48], x1s[48];
+    uint8_t fxs[48];
     for (int i = 0; i < 48; ++i) {
-        int off = ((2 * i + 1) * s * 683) >> 16;
-        if (off >= s) off = s - 1;
-        xs[i] = left + off;
+        int pos = (((2 * i + 1) * s * 683) >> 8) - 128;
+        pos = bird_ts_clamp(pos, 0, max_q8);
+        int idx = pos >> 8;
+        x0s[i] = (uint16_t)(left + idx);
+        x1s[i] = (uint16_t)(left + (idx + 1 < s ? idx + 1 : s - 1));
+        fxs[i] = (uint8_t)(pos & 255);
     }
     for (int y = 0; y < 48; ++y) {
-        int off_y = ((2 * y + 1) * s * 683) >> 16;
-        if (off_y >= s) off_y = s - 1;
-        const uint8_t *row = frame + (top + off_y) * 384;
+        int pos_y = (((2 * y + 1) * s * 683) >> 8) - 128;
+        pos_y = bird_ts_clamp(pos_y, 0, max_q8);
+        int iy = pos_y >> 8;
+        int fy = pos_y & 255;
+        const uint8_t *row0 = frame + (top + iy) * 384;
+        const uint8_t *row1 = frame + (top + (iy + 1 < s ? iy + 1 : s - 1)) * 384;
         uint8_t *dst = roi_out + y * 48;
-        for (int x = 0; x < 48; ++x)
-            dst[x] = row[xs[x]];
+        for (int x = 0; x < 48; ++x) {
+            int p00 = row0[x0s[x]], p01 = row0[x1s[x]];
+            int p10 = row1[x0s[x]], p11 = row1[x1s[x]];
+            int tv = (p00 << 8) + (p01 - p00) * (int)fxs[x];
+            int bv = (p10 << 8) + (p11 - p10) * (int)fxs[x];
+            dst[x] = (uint8_t)((((tv << 8) + (bv - tv) * fy) + (1 << 15)) >> 16);
+        }
     }
     *out_left = left;
     *out_top  = top;
@@ -593,6 +606,110 @@ static inline int bird_ts_fuse_fd(const struct bird_ts_s1_dec *s1, const struct 
     return target;
 }
 
+struct bird_ts_track_state {
+    uint32_t epoch;
+    struct z72_subject_af_roi roi;
+    int16_t cx, cy, side;
+    int16_t vx, vy;
+    uint8_t valid, fast_streak;
+};
+
+static struct bird_ts_track_state bird_ts_track;
+
+static inline void bird_ts_track_reset(void)
+{
+    bird_ts_track.valid = 0u;
+    bird_ts_track.fast_streak = 0u;
+}
+
+static inline void bird_ts_track_update(uint32_t epoch, const struct z72_subject_af_roi *roi,
+                                        int cx, int cy, int side, uint8_t streak)
+{
+    if (bird_ts_track.valid && bird_ts_track.epoch == epoch) {
+        int dx = bird_ts_clamp(cx - bird_ts_track.cx, -40, 40);
+        int dy = bird_ts_clamp(cy - bird_ts_track.cy, -40, 40);
+        bird_ts_track.vx = (int16_t)((bird_ts_track.vx + dx) / 2);
+        bird_ts_track.vy = (int16_t)((bird_ts_track.vy + dy) / 2);
+    } else {
+        bird_ts_track.vx = 0;
+        bird_ts_track.vy = 0;
+    }
+    bird_ts_track.epoch = epoch;
+    bird_ts_track.roi   = *roi;
+    bird_ts_track.cx    = (int16_t)cx;
+    bird_ts_track.cy    = (int16_t)cy;
+    bird_ts_track.side  = (int16_t)side;
+    bird_ts_track.valid = 1u;
+    bird_ts_track.fast_streak = streak;
+}
+
+static inline int bird_ts_try_fast_stage2(const unsigned char *frame, const struct z72_subject_af_roi *roi,
+                                          uint32_t epoch, int (*current)(uint32_t),
+                                          int xmin, int xmax, int ymin, int ymax,
+                                          struct z72_subject_af_hit *hit, struct z72_subject_af_peer_eye *eye_out)
+{
+    enum { BIRD_TS_FAST_MAX_STREAK = 1 };
+    if (!bird_ts_track.valid || bird_ts_track.fast_streak >= BIRD_TS_FAST_MAX_STREAK) return 0;
+
+    int pred_cx = bird_ts_clamp(bird_ts_track.cx + (bird_ts_track.vx / 2), xmin, xmax);
+    int pred_cy = bird_ts_clamp(bird_ts_track.cy + (bird_ts_track.vy / 2), ymin, ymax);
+    if (!z72_subject_af_contains(roi, (unsigned)pred_cx, (unsigned)pred_cy)) return 0;
+
+    int fast_side = bird_ts_clamp(((bird_ts_track.side * 820 + 256) >> 9) + 16, 28, 88);
+    int left = 0, top = 0, side = 48;
+    bird_ts_crop_roi_48(frame, pred_cx, pred_cy, fast_side, bird_ts_buf.s2.roi48, &left, &top, &side);
+    bird_ts_stage2_infer(bird_ts_buf.s2.roi48);
+    if (current && !current(epoch)) return -1;
+
+    struct bird_ts_s2_dec s2;
+    bird_ts_decode_stage2(bird_ts_buf.s2.out, left, top, side, roi, &s2);
+
+    const struct bird_ts_gates *g = &bird_ts_gates;
+    if (s2.head_score < g->s2_head_gate_q9) return 0; /* Require confirmed head in Stage 2 */
+
+    int32_t s2_best = s2.head_score > s2.eye_score ? s2.head_score : s2.eye_score;
+    if (s2_best < g->joint_gate_q9) return 0; /* Enforce full <=5% FPR threshold (-463) */
+
+    int32_t dx_q4 = s2.eye_x_q4 - s2.head_x_q4;
+    int32_t dy_q4 = s2.eye_y_q4 - s2.head_y_q4;
+    int32_t lim_q4 = (s2.head_side_q4 * g->s2_eye_head_dist_q8 + 128) >> 8;
+    if (lim_q4 < (12 << 4)) lim_q4 = 12 << 4;
+    int e_near = (dx_q4 * dx_q4 + dy_q4 * dy_q4) <= (lim_q4 * lim_q4);
+    int s2_eye_ok = (s2.eye_score >= g->s2_eye_gate_q9) && (s2.eye_vis >= g->s2_eye_vis_q9) && e_near;
+
+    if (!s2_eye_ok && s2.head_score < g->joint_gate_q9) return 0;
+
+    int px = (s2.head_x_q4 + 8) >> 4;
+    int py = (s2.head_y_q4 + 8) >> 4;
+    int parent_side = bird_ts_clamp((s2.head_side_q4 + 8) >> 4, 8, 96);
+
+    if (s2_eye_ok) {
+        int eye_x = (s2.eye_x_q4 + 8) >> 4;
+        int eye_y = (s2.eye_y_q4 + 8) >> 4;
+        int max_d = (parent_side - 1) >> 1;
+        px = bird_ts_clamp(px, eye_x - max_d, eye_x + max_d);
+        px = bird_ts_clamp(px, (eye_x + 2) >> 1, (382 + eye_x) >> 1);
+        px = bird_ts_clamp(px, xmin, xmax);
+        py = bird_ts_clamp(py, eye_y - max_d, eye_y + max_d);
+        py = bird_ts_clamp(py, (eye_y + 2) >> 1, (254 + eye_y) >> 1);
+        py = bird_ts_clamp(py, ymin, ymax);
+        eye_out->tag  = Z72_BIRD_EYE_TAG;
+        eye_out->dx   = (int16_t)(eye_x - px);
+        eye_out->dy   = (int16_t)(eye_y - py);
+        eye_out->side = (uint16_t)bird_ts_clamp((parent_side * 22 + 50) / 100, 4, 28);
+    } else {
+        px = bird_ts_clamp(px, xmin, xmax);
+        py = bird_ts_clamp(py, ymin, ymax);
+    }
+
+    hit->x      = z72_subject_af_fraction((unsigned)px, BIRD_TS_FRAME_W);
+    hit->y      = z72_subject_af_fraction((unsigned)py, BIRD_TS_FRAME_H);
+    hit->width  = z72_subject_af_fraction((unsigned)parent_side, BIRD_TS_FRAME_W);
+    hit->height = z72_subject_af_fraction((unsigned)parent_side, BIRD_TS_FRAME_H);
+    bird_ts_track_update(epoch, roi, px, py, parent_side, (uint8_t)(bird_ts_track.fast_streak + 1u));
+    return Z72_BIRD_HEAD;
+}
+
 static inline int bird_twostage_detect(const unsigned char *frame, const struct z72_subject_af_roi *roi,
                                   uint32_t epoch, int (*current)(uint32_t),
                                   struct z72_subject_af_hit *hit, struct z72_subject_af_peer_eye *eye_out)
@@ -604,6 +721,16 @@ static inline int bird_twostage_detect(const unsigned char *frame, const struct 
     int ymax = (int)roi->bottom - 1 < 254 ? (int)roi->bottom - 1 : 254;
     if (xmin > xmax || ymin > ymax) return 0;
 
+    if (bird_ts_track.epoch != epoch ||
+        bird_ts_track.roi.left != roi->left || bird_ts_track.roi.top != roi->top ||
+        bird_ts_track.roi.right != roi->right || bird_ts_track.roi.bottom != roi->bottom) {
+        bird_ts_track = (struct bird_ts_track_state){.epoch = epoch, .roi = *roi};
+    }
+
+    int fast = bird_ts_try_fast_stage2(frame, roi, epoch, current, xmin, xmax, ymin, ymax, hit, eye_out);
+    if (fast < 0) return 0;
+    if (fast > 0) return fast;
+
     bird_ts_stage1_infer(frame);
     if (current && !current(epoch)) return 0;
 
@@ -611,8 +738,10 @@ static inline int bird_twostage_detect(const unsigned char *frame, const struct 
     bird_ts_decode_stage1(bird_ts_buf.s1.out, roi, &s1);
 
     int32_t s1_best = s1.body_score > s1.head_score ? s1.body_score : s1.head_score;
-    if (s1_best < bird_ts_gates.s1_prefilter_q9)
+    if (s1_best < bird_ts_gates.s1_prefilter_q9) {
+        bird_ts_track_reset();
         return bird_ts_fuse_fd(&s1, (const struct bird_ts_s2_dec *)0, roi, xmin, xmax, ymin, ymax, hit, eye_out);
+    }
 
     struct bird_ts_roi_req req;
     bird_ts_propose_roi(&s1, bird_ts_gates.s1_head_roi_q9, roi, &req);
@@ -624,7 +753,16 @@ static inline int bird_twostage_detect(const unsigned char *frame, const struct 
 
     struct bird_ts_s2_dec s2;
     bird_ts_decode_stage2(bird_ts_buf.s2.out, left, top, side, roi, &s2);
-    return bird_ts_fuse_fd(&s1, &s2, roi, xmin, xmax, ymin, ymax, hit, eye_out);
+    int target = bird_ts_fuse_fd(&s1, &s2, roi, xmin, xmax, ymin, ymax, hit, eye_out);
+    if (target == Z72_BIRD_HEAD) {
+        int hx = (int)(((uint32_t)hit->x * BIRD_TS_FRAME_W + 32768u) >> 16);
+        int hy = (int)(((uint32_t)hit->y * BIRD_TS_FRAME_H + 32768u) >> 16);
+        int hs = (int)(((uint32_t)hit->width * BIRD_TS_FRAME_W + 32768u) >> 16);
+        bird_ts_track_update(epoch, roi, hx, hy, hs, 0u);
+    } else {
+        bird_ts_track_reset();
+    }
+    return target;
 }
 
 #endif /* Z72_BIRD_TWOSTAGE_INFER_H */

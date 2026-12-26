@@ -1,4 +1,0 @@
-#define HEAD_EYE_SCALE 7
-#define HEAD_EYE_SHIFT 2
-#define HEAD_EYE_GATE_LOW 16
-#define HEAD_EYE_GATE_HIGH 176

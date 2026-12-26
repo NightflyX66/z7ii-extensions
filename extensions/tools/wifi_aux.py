@@ -2,9 +2,9 @@
 from .module import HEADER, ROOT, build as build_module
 
 
-def build(source, *extra_sources, sdk_dir=ROOT / "sdk", include_dirs=()):
+def build(source, *extra_sources, sdk_dir=ROOT / "sdk", include_dirs=(), defines=(), keep=()):
     packed, report = build_module(source, *extra_sources, sdk_dir=sdk_dir,
-                                  include_dirs=include_dirs, target_cpu="arm926ej-s")
+                                  include_dirs=include_dirs, target_cpu="arm926ej-s", defines=defines, keep=keep)
     return packed[HEADER:HEADER+report["image_bytes"]], report
 
 

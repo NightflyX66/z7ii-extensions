@@ -13,7 +13,8 @@
 #define Z72_MENU_ROWS 42u
 #define Z72_MENU_EVENTS 61u
 #ifndef Z72_MENU_EXTRA_ROWS
-#define Z72_MENU_EXTRA_ROWS 2u
+/* Shared capacity for the extension rows in Setup and Playback. */
+#define Z72_MENU_EXTRA_ROWS 24u
 #endif
 typedef z72_u32 (*z72_menu_callback)(z72_u32,z72_u32,z72_u32,z72_u32);
 struct z72_menu_row {

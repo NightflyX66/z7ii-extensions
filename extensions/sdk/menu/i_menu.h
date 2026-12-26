@@ -24,5 +24,8 @@ struct z72_photo_i_client {
 int z72_i_menu_prepare(void);
 void z72_i_menu_publish(void);
 z72_u32 z72_photo_i_setting_direction(z72_u32 direction);
+void z72_i_menu_request_update(void);
+int z72_i_rebuild_allowed(void);
+void z72_i_menu_rebuild(void);
 void z72_movie_i_refresh_root(void);
 #endif

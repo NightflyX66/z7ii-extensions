@@ -94,7 +94,7 @@ class MacTools(unittest.TestCase):
         version = (release / "VERSION").read_text().strip()
         info = plistlib.loads((APP / "Contents/Info.plist").read_bytes())
         self.assertEqual("v" + info["CFBundleShortVersionString"], version)
-        for name in ("VERSION", "SHA256SUMS", "Z72APP.BIN", "Z72SLV.BIN", "Z72NPCAL.BIN"):
+        for name in ("VERSION", "SHA256SUMS", "Z72APP.BIN", "Z72MAIN.BIN", "Z72SLV.BIN", "Z72SMAIN.BIN", "Z72NPCAL.BIN"):
             self.assertEqual((resources / name).read_bytes(), (release / name).read_bytes())
         tester = self.root / "check-updates"
         subprocess.run(["xcrun", "swiftc", "-module-cache-path", APP.parents[1] / "macos-build/modules",

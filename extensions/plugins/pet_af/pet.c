@@ -105,7 +105,19 @@ static void worker(void *unused)
             if (infer(&next) && current(&next.sample) && !__atomic_exchange_n(&result_lock,1u,__ATOMIC_ACQUIRE)) {
                 next.confirmed=next.valid && recent.valid && same_view(&recent.sample,&next.sample) &&
                     next.sample.tick-recent.sample.tick<=MAX_AGE_MS && nearby(&recent.box,&next.box);
-                if (next.confirmed) INC(confirmed);
+                if (next.confirmed) {
+                    /* Pure-integer EMA (3/4 old + 1/4 new) with 2px deadband to eliminate AF box jitter. */
+                    int dx=(int)next.box.x-(int)recent.box.x;
+                    int dy=(int)next.box.y-(int)recent.box.y;
+                    int dw=(int)next.box.width-(int)recent.box.width;
+                    int dh=(int)next.box.height-(int)recent.box.height;
+                    next.box.x=(dx>=-2 && dx<=2) ? recent.box.x : (3u*recent.box.x+next.box.x+2u)>>2;
+                    next.box.y=(dy>=-2 && dy<=2) ? recent.box.y : (3u*recent.box.y+next.box.y+2u)>>2;
+                    next.box.width=(dw>=-2 && dw<=2) ? recent.box.width : (3u*recent.box.width+next.box.width+2u)>>2;
+                    next.box.height=(dh>=-2 && dh<=2) ? recent.box.height : (3u*recent.box.height+next.box.height+2u)>>2;
+                    clamp_box(next.box.x,next.box.y,&next.box);
+                    INC(confirmed);
+                }
                 recent=next;
                 STORE(result_lock,0);
             }
@@ -175,9 +187,9 @@ void pet_af_install(void)
 
 static void collect(struct z72_diagnostic_log *log)
 {
-    z72_diagnostics_text(log,"model","gen2_r14b_catdog_specialists");
+    z72_diagnostics_text(log,"model","gen4_twostage_s1v8_s2v8");
     u32 m=pet_af_mode();
-    z72_diagnostics_text(log,"mode",m==PET_AF_CAT ? "cat" : m==PET_AF_DOG ? "dog" : "off");
+    z72_diagnostics_text(log,"mode",m ? "on" : "off");
     z72_diagnostics_u32(log,"enabled",!!pet_af_enabled_epoch());
     z72_diagnostics_u32(log,"worker",LOAD(task.started));
     z72_diagnostics_u32(log,"jobs_200",LOAD(jobs_200));

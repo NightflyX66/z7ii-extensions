@@ -6,10 +6,11 @@
 
 enum { WIDTH_BITS=6, SUBJECT_SHIFT=12, PRESET_BITS=14, SELECTION_SHIFT=28, SUBJECT_HIGH_SHIFT=30,
        SIZE_MASK=(1u<<SUBJECT_SHIFT)-1, SELECTION_MASK=3u<<SELECTION_SHIFT,
-       AREA_PROP=0x56c, WIDE_L=4,
+       AREA_PROP=0x56c, WIDE_L=4, SMALL=3,
        DEFAULT_PRESETS=WIDE_STOCK|(WIDE_STOCK<<WIDTH_BITS)|(1u<<SUBJECT_SHIFT)|
            ((WIDE_STOCK|(WIDE_STOCK<<WIDTH_BITS)|(2u<<SUBJECT_SHIFT))<<PRESET_BITS) };
 static u32 configuration=DEFAULT_PRESETS,active,pending_boot,live_size;
+static u32 small_subject;
 static int changing,geometry_pending;
 
 static u32 selected_preset(u32 word) { return (word&SELECTION_MASK)>>SELECTION_SHIFT; }
@@ -50,20 +51,39 @@ static int restore(const u32 *words,u32 count)
     return 1;
 }
 
+/* Keep the existing full 32-bit WIDEAF record readable by earlier builds. */
+static int small_valid(u32 value) { return value<WIDE_SUBJECT_COUNT; }
+static struct extension_settings_file small_file=Z72_EXTENSION_SETTINGS("WIDES",0x31534657u,small_valid);
+
+static int restore_small(const u32 *words,u32 count)
+{
+    (void)count;
+    if (changing) return 0;
+    if (active==SMALL) deactivate();
+    small_subject=words[0];
+    if (pending_boot==SMALL) pending_boot=0;
+    if (small_subject && !selected_preset(configuration)) pending_boot=SMALL;
+    return 1;
+}
+
 static const u32 defaults[]={DEFAULT_PRESETS};
+static const u32 small_defaults[]={0};
 static const struct extension_settings_profile profiles[]={
     {.file=&file,.defaults=defaults,.count=1,.restore=restore,.user_slot_selection_mask=SELECTION_MASK},
+    {.file=&small_file,.defaults=small_defaults,.count=1,.restore=restore_small,.user_slot_selection_mask=~0u},
     {0},
 };
 
 u32 wide_size(unsigned index)
 {
+    if (index==SMALL-1) return WIDE_SMALL_SIZE;
     u32 bits=configuration>>(index*PRESET_BITS);
     return (bits&63u)|(((bits>>WIDTH_BITS)&63u)<<8);
 }
 u32 wide_legacy_subject(void)
 {
     u32 preset=selected_preset(configuration);
+    if (!preset && small_subject) return small_subject;
     return preset ? unpack_subject(configuration,preset-1) : WIDE_SUBJECT_COUNT;
 }
 
@@ -92,6 +112,21 @@ static int save(u32 value)
     return 1;
 }
 
+static int save_selection(u32 preset,u32 value)
+{
+    u32 previous=configuration;
+    u32 next=preset==SMALL ? configuration&~SELECTION_MASK : value;
+    u32 subject=preset==SMALL ? value : 0;
+    if (next!=configuration && !save(next)) return 0;
+    if (subject==small_subject) return 1;
+    if (!extension_settings_save(&small_file,subject)) {
+        if (configuration!=previous) save(previous);
+        return 0;
+    }
+    small_subject=subject;
+    return 1;
+}
+
 /* The GUI owns the AF banks. The draw task only reads the size after the
  * corresponding banks have been published. A busy AF lock is retried on GUI. */
 static int apply_size(u32 size)
@@ -113,7 +148,7 @@ static int activate(u32 preset,u32 size,u32 next,int persist)
     changing=1;
     int ok=apply_size(size);
     if (ok) {
-        ok=set_property(AREA_PROP,WIDE_L) && (!persist || save(next));
+        ok=set_property(AREA_PROP,WIDE_L) && (!persist || save_selection(preset,next));
         if (ok) {
             active=preset;
             pending_boot=0;
@@ -134,20 +169,38 @@ static int select_preset(u32 preset,int persist)
 }
 static int select_c1(int persist) { return select_preset(1,persist); }
 static int select_c2(int persist) { return select_preset(2,persist); }
+static int select_small(int persist)
+{
+    return activate(SMALL,WIDE_SMALL_SIZE,af_detection_subject(),persist);
+}
+static int selected_small(void) { return active==SMALL && !changing && matches(); }
 static int selected_c1(void) { return active==1 && !changing && matches(); }
 static int selected_c2(void) { return active==2 && !changing && matches(); }
 
 static int leave(int persist)
 {
-    if (!active && !pending_boot && !geometry_pending && (!persist || !selected_preset(configuration))) return 1;
+    if (!active && !pending_boot && !geometry_pending && (!persist || (!selected_preset(configuration) && !small_subject))) return 1;
     if (changing || !apply_size(0)) return 0;
-    if (persist && !save(configuration&~SELECTION_MASK)) {
+    if (persist && !save_selection(0,configuration&~SELECTION_MASK)) {
         geometry_pending=active && !apply_size(wide_size(active-1));
         return 0;
     }
     active=pending_boot=0;
     geometry_pending=0;
     return 1;
+}
+
+/* Only the subject menu changes S between the native and resized banks
+ * without also selecting an area. The other sizes stay untouched. */
+int wide_small_subject(u32 subject)
+{
+    if (!available() || (property(AREA_PROP)!=SMALL && !selected_small())) return 1;
+    if (subject) return activate(SMALL,WIDE_SMALL_SIZE,subject,1);
+    if (!selected_small()) return 1;
+    if (!set_property(AREA_PROP,SMALL)) return 0;
+    if (leave(1)) return 1;
+    set_property(AREA_PROP,WIDE_L);
+    return 0;
 }
 
 int wide_save_size(unsigned index,u32 size)
@@ -169,7 +222,7 @@ static void update(void)
     if (active && (movie || !matches())) {
         if (movie) pending_boot=active;
         deactivate();
-        if (!movie) save(configuration&~SELECTION_MASK);
+        if (!movie) save_selection(0,configuration&~SELECTION_MASK);
     }
     if (geometry_pending) geometry_pending=!apply_size(active ? wide_size(active-1) : 0);
     if (!pending_boot || movie || !z72_photo_af_live_ready()) return;
@@ -180,6 +233,7 @@ static void update(void)
 static struct z72_photo_af_area areas[]={
     {.target=Z72_AF_C1,.base_row=4,.available=available,.selected=selected_c1,.select=select_c1,.leave=leave},
     {.target=Z72_AF_C2,.base_row=4,.available=available,.selected=selected_c2,.select=select_c2,.leave=leave},
+    {.target=Z72_AF_SMALL,.base_row=3,.available=available,.selected=selected_small,.select=select_small,.leave=leave},
     {0}
 };
 #define IMAGE(data) {0x100,sizeof(data),{0,0},data}

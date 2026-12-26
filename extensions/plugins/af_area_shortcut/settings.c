@@ -85,11 +85,26 @@ int af_hold_save(z72_u32 button,z72_u32 target)
     return save_button(&hold_config,holds,valid_holds,button,target);
 }
 
+/* Stock 0.45 can store subject variants as separate bits. Collapse them
+ * when reading, without rewriting the card or changing AFDETECT. */
+static int readable_cycles(const z72_u32 *words,z72_u32 count)
+{
+    if (count!=Z72_F2_BUTTONS) return 0;
+    for (z72_u32 i=0;i<count;++i)
+        if (words[i]>>Z72_AF_MAX) return 0;
+    return 1;
+}
+
 void af_shortcut_load(void)
 {
     z72_u32 saved[Z72_F2_BUTTONS];
-    if (extension_settings_load_record(&cycle_config,saved,Z72_F2_BUTTONS,valid_cycles))
-        for (z72_u32 i=0;i<Z72_F2_BUTTONS;++i) cycles[i]=saved[i];
+    if (extension_settings_load_record(&cycle_config,saved,Z72_F2_BUTTONS,readable_cycles))
+        for (z72_u32 i=0;i<Z72_F2_BUTTONS;++i) {
+            z72_u32 mask=0;
+            for (z72_u32 id=1;id<=Z72_AF_MAX;++id)
+                if (saved[i]&af_cycle_bit(id)) mask|=af_cycle_bit(z72_photo_af_legacy_target(id));
+            cycles[i]=mask;
+        }
     if (extension_settings_load_record(&hold_config,saved,Z72_F2_BUTTONS,valid_holds))
         for (z72_u32 i=0;i<Z72_F2_BUTTONS;++i) holds[i]=saved[i];
     int word=extension_settings_select(&config);

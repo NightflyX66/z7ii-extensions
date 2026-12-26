@@ -3,6 +3,10 @@ name: Build Z7II card modules
 'on':
   workflow_dispatch:
   workflow_call:
+    inputs:
+      compile-only:
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -10,6 +14,7 @@ permissions:
 jobs:
   build:
     runs-on: windows-2025
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v6
         with:
@@ -21,10 +26,19 @@ jobs:
         run: |
           $env:Path = "$env:ProgramFiles\LLVM\bin;$env:Path"
           python -B extensions/build_modules.py --output artifacts/ci/Z72APP.BIN --slave-output artifacts/ci/Z72SLV.BIN
+      - name: Verify both card modules
+        run: |
+          foreach ($file in 'Z72APP.BIN', 'Z72SLV.BIN') {
+            if ((Get-Item "artifacts/ci/$file").Length -eq 0) { throw "$file is empty" }
+          }
+      - name: Package main and companion modules for independent memory
+        if: ${{ !inputs.compile-only }}
+        run: |
+          $env:Path = "$env:ProgramFiles\LLVM\bin;$env:Path"
+          python -B tools/build_ad_card_host.py --baseline releases/latest --modules-dir artifacts/ci --output-dir artifacts/ci-release
       - uses: actions/upload-artifact@v7
+        if: ${{ !inputs.compile-only }}
         with:
-          name: z72-card-modules
-          path: |
-            artifacts/ci/Z72APP.BIN
-            artifacts/ci/Z72SLV.BIN
+          name: z72-card-package
+          path: artifacts/ci-release/
           if-no-files-found: error

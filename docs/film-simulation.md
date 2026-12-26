@@ -2,9 +2,11 @@
 
 简体中文 | [English](#english)
 
-v0.41.0 在「照片拍摄菜单 → 胶片模拟」加入胶片颗粒。需要 `1.70-r5` 宿主，并在同一卡根目录安装配对的 `Z72APP.BIN` 和 `Z72SLV.BIN`。
+v0.41.0 在「照片拍摄菜单 → 胶片模拟」加入胶片颗粒。使用 `1.70-r5` 宿主，按[安装说明](quick-start.md#复制模块)复制完整卡载包。
 
 在「胶片颗粒」中选择 ON。使用原厂优化校准也能加颗粒，无需选择 L 槽。使用 JPEG 或 NEF+JPEG 拍摄时，颗粒加在 JPEG 主图上。开关默认关闭，三个档位保存在模块加载卡上。
+
+从 v0.45.0 起，相机会将胶片颗粒同步到新拍独立 JPG 的缩略图、小预览和大预览，包括 NEF+JPEG 中的 JPG。相机按预览与主图的尺寸比例调整预览颗粒的粗细和强度，减少回放放大时的观感落差。
 
 从 v0.42.0 起，开启胶片颗粒会把连拍切为单张。自拍保留原有延时，每次只拍一张。胶片颗粒、3D LUT 和[柔光](soft-glow.md)均停用后，相机在拍摄空闲时恢复原来的连拍档位和自拍张数。
 
@@ -28,9 +30,11 @@ v0.41.0 在「照片拍摄菜单 → 胶片模拟」加入胶片颗粒。需要 
 
 ## English
 
-v0.41.0 adds **Film simulation** to the Photo Shooting Menu. Use host `1.70-r5` with matching `Z72APP.BIN` and `Z72SLV.BIN` files in the root of the same card.
+v0.41.0 adds **Film simulation** to the Photo Shooting Menu. Use host `1.70-r5` and follow the [installation guide](quick-start.md#copy-the-module) to copy the complete card package.
 
 Set **Film grain** to ON. Grain works with stock Picture Controls and L slots. It applies to the main JPEG in JPEG or NEF+JPEG capture. Film grain is off by default. The module saves the three adjustments on its loading card.
+
+Starting with v0.45.0, film grain also appears in the thumbnail and both embedded previews of newly captured JPEGs, including the JPEG in NEF+JPEG capture. The camera scales preview grain size and strength based on the preview and main image dimensions for a smoother transition when zooming in.
 
 Starting in v0.42.0, turning on film grain switches continuous release to single frame. The self-timer keeps its delay and takes one photo per countdown. When film grain, 3D LUTs, and [Soft glow](soft-glow.md#english) are all off, the camera restores the previous continuous release speed and self-timer shot count once capture is idle.
 

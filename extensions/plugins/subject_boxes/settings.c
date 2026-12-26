@@ -2,8 +2,10 @@
 #include "settings.h"
 #include "extension_settings.h"
 #include "f2_menu.h"
+#include "menu_font.h"
 #include "photo_menu.h"
 #include "setup_switch.h"
+#include "direction_glyphs.h"
 
 typedef z72_u32 u32;
 enum { SWITCH_ROW=0x372au, DIRECTION_COUNT=4, SETTINGS_BITS=1+2*Z72_F2_BUTTONS };
@@ -138,7 +140,28 @@ static const struct setup_switch_menu *prepare(u32 label,u32 *status_cell,u32 ro
     return &choice;
 }
 
+/* C 1.70 lacks 键. Reuse the stock outlines for the other characters. */
+static const struct z72_menu_glyph direction_glyphs[]={
+    {0x0000,207,0x109f3a34u},
+    {0x4e0a,70,0x10a1857bu},
+    {0x4e0b,88,0x10a20a69u},
+    {0x53f3,167,0x10a26cc1u},
+    {0x5411,156,0x10a21b40u},
+    {0x5de6,177,0x10a2d0c5u},
+    {0x65b9,187,0x10a01586u},
+    {0x9375,720,0x109c7921u},
+    {0x952e,sizeof(direction_u952e),(u32)direction_u952e},
+    {0xff08,104,0x109f5c06u},
+    {0xff09,103,0x109f5c6eu}
+};
+/* The four resource labels follow the subject switching setup label. */
+static const unsigned short direction_font_labels[]={1,2,3,4};
+static const struct z72_menu_font direction_font={
+    direction_glyphs,sizeof(direction_glyphs)/sizeof(*direction_glyphs),
+    direction_font_labels,DIRECTION_COUNT
+};
+
 const struct z72_feature_setup subject_boxes_menu={
     .group=Z72_PHOTO_GROUP,.labels={u"Wide-area subject switching",u"宽区域主体切换",u"寬區域主體切換"},
-    .open=open,.value=status,.prepare=prepare
+    .open=open,.value=status,.prepare=prepare,.menu_font=&direction_font
 };

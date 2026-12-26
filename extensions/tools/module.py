@@ -87,28 +87,31 @@ def from_elf(data, *, slave=False):
 
 
 def build(source, *additional_sources, slave=False, sdk_dir=ROOT / "sdk", include_dirs=(), defines=(),
-          target_cpu=None, check_sources=None):
+          target_cpu=None, check_sources=None, keep=(), source_flags=()):
     if slave:
         include_dirs = (*include_dirs, ROOT / 'sdk/abi')
     with tempfile.TemporaryDirectory(prefix='z72-native-module-') as folder:
         elf = Path(folder) / 'module.elf'
         cpu = target_cpu or ('cortex-a7' if slave else 'cortex-a9')
+        relocation = ('-fno-pic', '-ffunction-sections', '-fdata-sections') if keep else ('-fPIC',)
         compiler = ['clang', '--target=arm-none-eabi', '-mcpu=' + cpu, '-mthumb',
-                    '-mfloat-abi=soft', '-Os', '-fPIC', '-fvisibility=hidden',
+                    '-mfloat-abi=soft', '-Os', *relocation, '-fvisibility=hidden',
                     '-ffreestanding', '-fno-builtin', '-fno-unwind-tables',
                     '-fno-asynchronous-unwind-tables', '-fno-stack-protector',
                     '-Wall', '-Wextra', '-Werror', *[f'-I{path}' for path in include_dirs],
-                    *[f'-D{name}' for name in defines], '-I', sdk_dir, '-I', sdk_dir / 'abi']
+                    *[f'-D{name}' for name in defines], '-I', sdk_dir]
         sources = (source, *additional_sources)
         if check_sources:
             check_sources(compiler, sources)
+        flags_by_source = dict(source_flags)
         objects = []
         for index, unit in enumerate(sources):
             obj = Path(folder) / f'module-{index}.o'
-            subprocess.run([*compiler, '-c', unit, '-o', obj], check=True)
+            subprocess.run([*compiler, *flags_by_source.get(unit, ()), '-c', unit, '-o', obj], check=True)
             objects.append(obj)
+        roots = ('--gc-sections', *(f'--undefined={symbol}' for symbol in keep)) if keep else ()
         subprocess.run(['ld.lld.exe' if os.name == 'nt' else 'ld.lld', '-T', sdk_dir / 'module.ld',
-                        '--emit-relocs', '--no-undefined', *objects, '-o', elf], check=True)
+                        '--emit-relocs', '--no-undefined', *roots, *objects, '-o', elf], check=True)
         return from_elf(elf.read_bytes(), slave=slave)
 
 

@@ -3,7 +3,9 @@ enum {
     MERGE_JPEG_ROWS=16, MERGE_JPEG_BUFFER=0x8000,
     /* Six blocks, at most 16 Huffman bits plus 11 amplitude bits per
      * sample, with room for byte stuffing. */
-    MERGE_JPEG_MCU_MAX=3072
+    MERGE_JPEG_MCU_MAX=3072,
+    /* The same without the stuffing. */
+    MERGE_JPEG_RAW_MCU_MAX=6*64*27/8
 };
 _Static_assert(MERGE_WIDTH%MERGE_JPEG_ROWS==0 && MERGE_HEIGHT%MERGE_JPEG_ROWS==0,
                "The image contains only complete JPEG MCUs");
@@ -24,6 +26,7 @@ static const unsigned char merge_jpeg_zigzag[64]={
     58,59,52,45,38,31,39,46,53,60,61,54,47,55,62,63
 };
 
+#ifndef Z72_SUBJECT_AF_SLAVE
 /* T.81 Annex K quantization tables scaled to quality 92, in scan order. */
 static const unsigned char merge_jpeg_quant[2][65]={
     {0,3,2,2,2,2,2,3,2,2,2,3,3,3,3,4,6,
@@ -72,6 +75,7 @@ static void merge_jpeg_data(struct merge_jpeg *jpeg,const unsigned char *data,un
 {
     for (unsigned i=0;i<size;++i) jpeg->buffer[jpeg->used++]=data[i];
 }
+#endif
 
 static void merge_jpeg_marker(struct merge_jpeg *jpeg,unsigned marker)
 {
@@ -79,6 +83,7 @@ static void merge_jpeg_marker(struct merge_jpeg *jpeg,unsigned marker)
     jpeg->buffer[jpeg->used++]=(unsigned char)marker;
 }
 
+#ifndef Z72_SUBJECT_AF_SLAVE
 static void merge_jpeg_segment(struct merge_jpeg *jpeg,unsigned marker,
                                const unsigned char *data,unsigned size)
 {
@@ -134,35 +139,60 @@ static inline void merge_jpeg_header(struct merge_jpeg *jpeg,unsigned width,unsi
 {
     merge_jpeg_header_sampling(jpeg,width,height,orientation,metadata,2);
 }
+#endif
 
-static inline void merge_jpeg_bits(struct merge_jpeg *jpeg,unsigned value,unsigned length)
+/* Raw mode leaves out the zero byte after 0xff: the slave's second core encodes half of a row
+ * of MCUs before the bit position of that half in the file is known. */
+static inline __attribute__((always_inline))
+void merge_jpeg_put(struct merge_jpeg *jpeg,unsigned value,unsigned length,int raw)
 {
     unsigned bits=(jpeg->bits<<length)|value,available=jpeg->available+length;
     while (available>=8) {
         available-=8;
         unsigned byte=(bits>>available)&255;
         jpeg->buffer[jpeg->used++]=(unsigned char)byte;
-        if (byte==255) jpeg->buffer[jpeg->used++]=0;
+        if (byte==255 && !raw) jpeg->buffer[jpeg->used++]=0;
     }
     jpeg->bits=bits;
     jpeg->available=available;
 }
 
-static inline void merge_jpeg_symbol(struct merge_jpeg *jpeg,struct merge_jpeg_code code)
+static inline void merge_jpeg_bits(struct merge_jpeg *jpeg,unsigned value,unsigned length)
 {
-    merge_jpeg_bits(jpeg,code.bits,code.length);
+    merge_jpeg_put(jpeg,value,length,0);
 }
 
-static inline void merge_jpeg_value(struct merge_jpeg *jpeg,const struct merge_jpeg_code *codes,
-                                   unsigned run,int value)
+static inline __attribute__((always_inline))
+void merge_jpeg_symbol(struct merge_jpeg *jpeg,struct merge_jpeg_code code,int raw)
+{
+    merge_jpeg_put(jpeg,code.bits,code.length,raw);
+}
+
+static inline __attribute__((always_inline))
+void merge_jpeg_value(struct merge_jpeg *jpeg,const struct merge_jpeg_code *codes,
+                      unsigned run,int value,int raw)
 {
     unsigned magnitude=merge_abs(value);
     unsigned length=magnitude ? 32u-__builtin_clz(magnitude) : 0;
-    merge_jpeg_symbol(jpeg,codes[(run<<4)+length]);
+    merge_jpeg_symbol(jpeg,codes[(run<<4)+length],raw);
     if (length) {
         unsigned mask=(1u<<length)-1;
-        merge_jpeg_bits(jpeg,value<0 ? mask-magnitude : magnitude,length);
+        merge_jpeg_put(jpeg,value<0 ? mask-magnitude : magnitude,length,raw);
     }
+}
+
+static inline __attribute__((always_inline)) unsigned merge_jpeg_halfwords(int low,int high)
+{
+    return (unsigned short)low|((unsigned)(unsigned short)high<<16);
+}
+
+static inline __attribute__((always_inline)) int merge_jpeg_dot(unsigned samples,unsigned coefficients,int sum)
+{
+#if defined(__arm__) && defined(__ARM_FEATURE_DSP)
+    return __builtin_arm_smlad(samples,coefficients,sum);
+#else
+    return sum+(short)samples*(short)coefficients+(short)(samples>>16)*(short)(coefficients>>16);
+#endif
 }
 
 static inline __attribute__((always_inline))
@@ -176,14 +206,22 @@ void merge_jpeg_dct(short *b,unsigned stride,unsigned shift)
     int d0=b[0]-b[7*stride],d1=b[stride]-b[6*stride];
     int d2=b[2*stride]-b[5*stride],d3=b[3*stride]-b[4*stride];
     int even=s0+s3,odd=s1+s2,u=s0-s3,v=s1-s2,round=1<<(shift-1);
+    /* The first pass starts with 8-bit samples centered at zero and
+     * leaves at most 4096 in magnitude. Both passes fit signed halfwords. */
+    unsigned uv=merge_jpeg_halfwords(u,v);
+    unsigned d01=merge_jpeg_halfwords(d0,d1),d23=merge_jpeg_halfwords(d2,d3);
     b[0]=(short)(((even+odd)*2048+round)>>shift);
     b[4*stride]=(short)(((even-odd)*2048+round)>>shift);
-    b[2*stride]=(short)((c2*u+c6*v+round)>>shift);
-    b[6*stride]=(short)((c6*u-c2*v+round)>>shift);
-    b[stride]=(short)((c1*d0+c3*d1+c5*d2+c7*d3+round)>>shift);
-    b[3*stride]=(short)((c3*d0-c7*d1-c1*d2-c5*d3+round)>>shift);
-    b[5*stride]=(short)((c5*d0-c1*d1+c7*d2+c3*d3+round)>>shift);
-    b[7*stride]=(short)((c7*d0-c5*d1+c3*d2-c1*d3+round)>>shift);
+    b[2*stride]=(short)(merge_jpeg_dot(uv,merge_jpeg_halfwords(c2,c6),round)>>shift);
+    b[6*stride]=(short)(merge_jpeg_dot(uv,merge_jpeg_halfwords(c6,-c2),round)>>shift);
+    b[stride]=(short)(merge_jpeg_dot(d23,merge_jpeg_halfwords(c5,c7),
+                       merge_jpeg_dot(d01,merge_jpeg_halfwords(c1,c3),round))>>shift);
+    b[3*stride]=(short)(merge_jpeg_dot(d23,merge_jpeg_halfwords(-c1,-c5),
+                         merge_jpeg_dot(d01,merge_jpeg_halfwords(c3,-c7),round))>>shift);
+    b[5*stride]=(short)(merge_jpeg_dot(d23,merge_jpeg_halfwords(c7,c3),
+                         merge_jpeg_dot(d01,merge_jpeg_halfwords(c5,-c1),round))>>shift);
+    b[7*stride]=(short)(merge_jpeg_dot(d23,merge_jpeg_halfwords(c3,-c1),
+                         merge_jpeg_dot(d01,merge_jpeg_halfwords(c7,-c5),round))>>shift);
 }
 
 static inline int merge_jpeg_quantize(int coefficient,unsigned reciprocal)
@@ -192,15 +230,21 @@ static inline int merge_jpeg_quantize(int coefficient,unsigned reciprocal)
     return coefficient<0 ? -value : value;
 }
 
-static void merge_jpeg_block(struct merge_jpeg *jpeg,short block[64],unsigned channel)
+static void merge_jpeg_transform(short block[64])
+{
+    for (unsigned i=0;i<8;++i) merge_jpeg_dct(block+8*i,1,9);
+    for (unsigned i=0;i<8;++i) merge_jpeg_dct(block+i,8,13);
+}
+
+static inline __attribute__((always_inline))
+void merge_jpeg_code_block(struct merge_jpeg *jpeg,short block[64],unsigned channel,int raw)
 {
     unsigned table=channel!=0;
     const struct merge_jpeg_code *ac=jpeg->codes[table][1];
     const unsigned *quant=jpeg->reciprocal[table];
-    for (unsigned i=0;i<8;++i) merge_jpeg_dct(block+8*i,1,9);
-    for (unsigned i=0;i<8;++i) merge_jpeg_dct(block+i,8,13);
+    merge_jpeg_transform(block);
     int dc=merge_jpeg_quantize(block[0],quant[0]);
-    merge_jpeg_value(jpeg,jpeg->codes[table][0],0,dc-jpeg->dc[channel]);
+    merge_jpeg_value(jpeg,jpeg->codes[table][0],0,dc-jpeg->dc[channel],raw);
     jpeg->dc[channel]=dc;
     unsigned run=0;
     for (unsigned k=1;k<64;++k) {
@@ -210,13 +254,18 @@ static void merge_jpeg_block(struct merge_jpeg *jpeg,short block[64],unsigned ch
             continue;
         }
         while (run>=16) {
-            merge_jpeg_symbol(jpeg,ac[0xf0]);
+            merge_jpeg_symbol(jpeg,ac[0xf0],raw);
             run-=16;
         }
-        merge_jpeg_value(jpeg,ac,run,value);
+        merge_jpeg_value(jpeg,ac,run,value,raw);
         run=0;
     }
-    if (run) merge_jpeg_symbol(jpeg,ac[0]);
+    if (run) merge_jpeg_symbol(jpeg,ac[0],raw);
+}
+
+static void merge_jpeg_block(struct merge_jpeg *jpeg,short block[64],unsigned channel)
+{
+    merge_jpeg_code_block(jpeg,block,channel,0);
 }
 
 static inline short merge_jpeg_luma(const unsigned char *pixel)
@@ -224,9 +273,8 @@ static inline short merge_jpeg_luma(const unsigned char *pixel)
     return (short)(((77*pixel[0]+150*pixel[1]+29*pixel[2]+128)>>8)-128);
 }
 
-static inline void merge_jpeg_mcu(struct merge_jpeg *jpeg,const unsigned char *start,unsigned stride)
+static inline void merge_jpeg_mcu_samples(short blocks[6][64],const unsigned char *start,unsigned stride)
 {
-    short blocks[6][64];
     for (unsigned y=0;y<8;++y) {
         const unsigned char *top=start+2*y*stride,*bottom=top+stride;
         for (unsigned x=0;x<8;++x,top+=6,bottom+=6) {
@@ -242,6 +290,12 @@ static inline void merge_jpeg_mcu(struct merge_jpeg *jpeg,const unsigned char *s
             blocks[5][8*y+x]=(short)((128*r-107*g-21*b+511)>>10);
         }
     }
+}
+
+static inline void merge_jpeg_mcu(struct merge_jpeg *jpeg,const unsigned char *start,unsigned stride)
+{
+    short blocks[6][64];
+    merge_jpeg_mcu_samples(blocks,start,stride);
     for (unsigned i=0;i<4;++i) merge_jpeg_block(jpeg,blocks[i],0);
     merge_jpeg_block(jpeg,blocks[4],1);
     merge_jpeg_block(jpeg,blocks[5],2);
@@ -254,6 +308,32 @@ static int merge_jpeg_flush(int file,struct merge_jpeg *jpeg)
     return 1;
 }
 
+#ifdef Z72_SUBJECT_AF_SLAVE
+static void merge_jpeg_raw_block(struct merge_jpeg *jpeg,short block[64],unsigned channel)
+{
+    merge_jpeg_code_block(jpeg,block,channel,1);
+}
+
+static void merge_jpeg_raw_mcu(struct merge_jpeg *jpeg,const unsigned char *start,unsigned stride)
+{
+    short blocks[6][64];
+    merge_jpeg_mcu_samples(blocks,start,stride);
+    for (unsigned i=0;i<4;++i) merge_jpeg_raw_block(jpeg,blocks[i],0);
+    merge_jpeg_raw_block(jpeg,blocks[4],1);
+    merge_jpeg_raw_block(jpeg,blocks[5],2);
+}
+
+/* The DC values that the encoder has after this MCU: its last luma block and both chroma. */
+static void merge_jpeg_predict(struct merge_jpeg *jpeg,const unsigned char *start,unsigned stride)
+{
+    short blocks[6][64];
+    merge_jpeg_mcu_samples(blocks,start,stride);
+    for (unsigned c=0;c<3;++c) {
+        merge_jpeg_transform(blocks[3+c]);
+        jpeg->dc[c]=merge_jpeg_quantize(blocks[3+c][0],jpeg->reciprocal[c!=0][0]);
+    }
+}
+#else
 static inline unsigned merge_jpeg_band(int file,struct merge_jpeg *jpeg,const unsigned short *band,
                                unsigned rows,int (*stop_requested)(void),z72_u32 *write_ms)
 {
@@ -281,6 +361,7 @@ static inline unsigned merge_jpeg_band(int file,struct merge_jpeg *jpeg,const un
     }
     return 0;
 }
+#endif
 
 static int merge_jpeg_finish(int file,struct merge_jpeg *jpeg)
 {

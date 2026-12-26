@@ -40,21 +40,22 @@ static inline void film_glow_blur(struct film_glow *field,unsigned columns,unsig
     }
 }
 
-static inline void film_glow_row(unsigned char *pixels,unsigned width,unsigned fraction,
+static inline void film_glow_row(unsigned char *pixels,unsigned width,unsigned shift,unsigned fraction,
                                  const unsigned char *above,const unsigned char *below)
 {
-    unsigned left=above[0]*(GLOW_STEP-fraction)+below[0]*fraction;
-    for(unsigned x=0;x<width;x+=GLOW_STEP) {
+    unsigned step=1u<<shift;
+    unsigned left=above[0]*(step-fraction)+below[0]*fraction;
+    for(unsigned x=0;x<width;x+=step) {
         ++above;
         ++below;
-        unsigned right=*above*(GLOW_STEP-fraction)+*below*fraction;
+        unsigned right=*above*(step-fraction)+*below*fraction;
         if(left || right) {
-            unsigned count=width-x<GLOW_STEP ? width-x : GLOW_STEP;
-            unsigned weight=left*GLOW_STEP+512;
+            unsigned count=width-x<step ? width-x : step;
+            unsigned weight=left*step+(step*step>>1);
             int slope=(int)right-(int)left;
             for(unsigned i=0;i<count;++i,weight+=slope) {
                 unsigned y=pixels[x+i];
-                pixels[x+i]=y+(((255u-y)*(weight>>10)+256u)>>9);
+                pixels[x+i]=y+(((255u-y)*(weight>>(2u*shift))+256u)>>9);
             }
         }
         left=right;
@@ -64,25 +65,28 @@ static inline void film_glow_row(unsigned char *pixels,unsigned width,unsigned f
 typedef void (*glow_cache_op)(const volatile void *,unsigned);
 typedef void (*glow_copy_op)(unsigned char *,const unsigned char *,unsigned);
 
-static void film_glow_apply(struct film_glow *field,unsigned char *pixels,unsigned width,unsigned height,
-                            unsigned pitch,int cached,struct glow_settings settings,
-                            unsigned char *scratch,glow_copy_op copy,
-                            glow_cache_op invalidate,glow_cache_op clean)
+static inline __attribute__((always_inline)) void film_glow_apply_scaled(
+    struct film_glow *field,unsigned char *pixels,unsigned width,unsigned height,
+    unsigned pitch,int cached,struct glow_settings settings,unsigned shift,
+    unsigned char *scratch,glow_copy_op copy,glow_cache_op invalidate,glow_cache_op clean)
 {
-    unsigned columns=(width+GLOW_STEP-1)/GLOW_STEP+1,rows=(height+GLOW_STEP-1)/GLOW_STEP+1;
+    unsigned step=1u<<shift;
+    unsigned columns=((width+step-1)>>shift)+1,rows=((height+step-1)>>shift)+1;
     if(!settings.mode || !width || !height || columns>GLOW_COLUMNS || rows>GLOW_ROWS || pitch<width) return;
     int threshold=settings.mode==GLOW_WHITE ? 128 : 180;
     unsigned highlights=0;
     for(unsigned y=0;y<rows;++y) {
         const unsigned char *sample[4];
         for(unsigned i=0;i<4;++i) {
-            sample[i]=pixels+glow_limit((int)y*GLOW_STEP+(int)i*8-12,height)*pitch;
+            int offset=(int)(i*step>>2)-(int)(3*step>>3);
+            sample[i]=pixels+glow_limit((int)(y*step)+offset,height)*pitch;
             if(cached) invalidate(sample[i],width);
         }
         for(unsigned x=0;x<columns;++x) {
             unsigned sum=0;
             for(unsigned i=0;i<4;++i) {
-                unsigned at=glow_limit((int)x*GLOW_STEP+(int)i*8-12,width);
+                int offset=(int)(i*step>>2)-(int)(3*step>>3);
+                unsigned at=glow_limit((int)(x*step)+offset,width);
                 for(unsigned j=0;j<4;++j) {
                     int value=sample[j][at]-threshold;
                     if(value>0) sum+=value;
@@ -103,17 +107,25 @@ static void film_glow_apply(struct film_glow *field,unsigned char *pixels,unsign
         while(first<last && !(above[first]|above[first+1]|below[first]|below[first+1])) ++first;
         if(first==last) continue;
         while(!(above[last-1]|above[last]|below[last-1]|below[last])) --last;
-        unsigned x=first*GLOW_STEP,end=last*GLOW_STEP;
+        unsigned x=first*step,end=last*step;
         unsigned span=(end<width ? end : width)-x;
-        for(unsigned y=band*GLOW_STEP;y<height && y<(band+1)*GLOW_STEP;++y) {
+        for(unsigned y=band*step;y<height && y<(band+1)*step;++y) {
             unsigned char *destination=pixels+y*pitch+x;
             if(cached) invalidate(destination,span);
             unsigned char *row=cached==1 ? destination : scratch;
             if(row!=destination) copy(row,destination,span);
-            film_glow_row(row,span,y&(GLOW_STEP-1),above+first,below+first);
+            film_glow_row(row,span,shift,y&(step-1),above+first,below+first);
             if(row!=destination) copy(destination,row,span);
             if(cached) clean(destination,span);
         }
     }
+}
+
+static inline void film_glow_apply(struct film_glow *field,unsigned char *pixels,unsigned width,unsigned height,
+                                  unsigned pitch,int cached,struct glow_settings settings,
+                                  unsigned char *scratch,glow_copy_op copy,
+                                  glow_cache_op invalidate,glow_cache_op clean)
+{
+    film_glow_apply_scaled(field,pixels,width,height,pitch,cached,settings,5,scratch,copy,invalidate,clean);
 }
 #endif

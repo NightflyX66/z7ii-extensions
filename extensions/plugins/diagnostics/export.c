@@ -3,6 +3,7 @@
 #include "slave_peer.h"
 #include "exception.h"
 #include "extension_settings.h"
+#include "user_settings.h"
 #include "features.h"
 #include "glyphs.h"
 #include "host_version.h"
@@ -74,6 +75,10 @@ static void collect_log(char drive)
     z72_diagnostics_text(&log,"host",host);
     z72_diagnostics_text(&log,"export_volume",slot);
     z72_diagnostics_u32(&log,"startup_cfg_ms",extension_settings_startup_ms());
+    z72_diagnostics_u32(&log,"startup_cfg_skipped",extension_settings_startup_skipped());
+    z72_diagnostics_u32(&log,"startup_cfg_user_ms",extension_settings_startup_user_ms());
+    z72_diagnostics_u32(&log,"startup_u_cached",z72_user_cache_hits());
+    z72_diagnostics_u32(&log,"startup_u_built",z72_user_cache_built());
     for (i=0;i<Z72_FEATURE_COUNT;++i) {
         const struct z72_diagnostics_source *source=z72_feature_registry[i]->diagnostics;
         if (!source) continue;

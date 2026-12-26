@@ -43,7 +43,7 @@ version=$(cat "$release/VERSION")
 [[ "$version" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Expected a stable module release" >&2; exit 1; }
 mkdir -p "$contents/MacOS" "$contents/Helpers" "$contents/Resources/Card"
 install -m 755 "${commands[@]}" "$contents/Helpers/"
-install -m 644 "$release"/{Z72APP.BIN,Z72SLV.BIN,Z72NPCAL.BIN,SHA256SUMS,VERSION} "$contents/Resources/Card/"
+install -m 644 "$release"/{Z72APP.BIN,Z72MAIN.BIN,Z72SLV.BIN,Z72SMAIN.BIN,Z72NPCAL.BIN,SHA256SUMS,VERSION} "$contents/Resources/Card/"
 install -m 644 LICENSE releases/menu-font-license.txt "$contents/Resources/"
 plutil -lint tools/macos/zh-Hans.lproj/Localizable.strings
 mkdir -p "$contents/Resources/zh-Hans.lproj"

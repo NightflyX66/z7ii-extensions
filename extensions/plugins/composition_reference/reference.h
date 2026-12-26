@@ -57,7 +57,7 @@ void composition_apply_options(u32 options);
 int composition_restore_view(u32 options);
 int composition_asset_acquire(void);
 void composition_asset_release(void);
-/* Staging storage is reused by the startup and menu tasks, never by graphics. */
+/* The read buffer is valid until the next read or composition_asset_release(). */
 const struct composition_file *composition_read(u32 slot);
 int composition_select_image(u32 slot);
 int composition_select_opacity(u32 opacity);

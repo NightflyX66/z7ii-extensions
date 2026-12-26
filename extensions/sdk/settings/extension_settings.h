@@ -38,9 +38,14 @@ struct extension_settings_profile {
     /* For a one-word profile, these bits are cleared when a U slot has
      * no record. Other bits still inherit the regular-mode settings. */
     z72_u32 user_slot_selection_mask;
-    /* Sample a native setting on entry from regular mode to U or on Save
-     * user settings. Return zero to leave the previous record intact. */
+    /* Sample a native setting on Save user settings. Return zero to leave
+     * the previous record intact. */
     int (*snapshot)(z72_u32 *words,z72_u32 count);
+    /* Track a one-word native setting in regular modes. Update the previous
+     * word in place, or return zero while unsafe. On entry to U the final
+     * sample precedes the slot change. Older return values may be stale. */
+    int (*regular_snapshot)(z72_u32 *value,int entering_user);
+    int (*resume_on_boot)(z72_u32 value);
 };
 
 z72_u32 extension_settings_load_record(struct extension_settings_file *settings,z72_u32 *words,
@@ -50,6 +55,8 @@ int extension_settings_save_record(const struct extension_settings_file *setting
 void extension_settings_init(void);
 void extension_settings_finish_startup(void);
 z72_u32 extension_settings_startup_ms(void);
+z72_u32 extension_settings_startup_skipped(void);
+z72_u32 extension_settings_startup_user_ms(void);
 char extension_settings_module_drive(void);
 int extension_settings_select(struct extension_settings_file *settings);
 int extension_settings_save(const struct extension_settings_file *settings,z72_u32 value);

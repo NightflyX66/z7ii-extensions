@@ -33,8 +33,6 @@ static void ftp_delay(u32 ms) { FTP_CALL(0x103dc539u,void,u32)(ms); }
 u32 ftp_current_job(void) { return ftp_load(&ftp_job); }
 
 _Static_assert((u32)FTP_PHOTO_PATH_BYTES==(u32)DCIM_PATH_BYTES,"Native DCIM path length");
-u32 ftp_selection_key(u32 id) { return dcim_media_key(id); }
-
 static int photo_format(u32 id) { return (id&15u)==1u ? DCIM_MEDIA_NEF : DCIM_MEDIA_JPEG; }
 
 static int type_selected(int format,u32 types)
@@ -618,7 +616,7 @@ int ftp_toggle_photo(u32 id)
     return accepted;
 }
 
-int ftp_apply_marks(const struct ftp_mark_edit *marks,u32 count)
+int ftp_apply_marks(const struct z72_photo_grid_edit *marks,u32 count)
 {
     if (!ftp_claim_job()) return -1;
     ftp_compact_batch();

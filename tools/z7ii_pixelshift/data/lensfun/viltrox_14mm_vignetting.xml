@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Viltrox AF 14mm f/4.0 Z/FE (FE version, same optics as the Z version): vignetting (Lensfun
+  model pa) for the uncorrected raw image, one entry (f/10, used at every aperture).
+
+  How it was obtained:
+  1. Measured with z7ii-pixelshift lenscal (vignetting mode "smooth", texture tolerance 0.02,
+     linear light field) on one raw file: Sony ILCE-7, f/10, focus at infinity, overcast
+     light, frame filled by beach sand (Radojuva.com sample DSC09616.ARW of the lens review,
+     Sept 2025). Green channel, 5,470 of 23,500 blocks kept, rms 6.3 % around the fit (sand
+     texture). Result: pa -1.30930 2.09966 -1.32531, corner -1.10 EV (-1.08 to -1.22 EV over
+     the mask and light-field settings tried).
+  2. That file was shot with the camera's shading compensation on (Exif SubIFD
+     VignettingCorrection "Auto"), which Sony bodies apply to the raw data. The table the
+     camera used is in the file (SR2 VignettingCorrParams, 16 knots, the same as the lens's
+     own MakerNote table). Read as darktable reads Sony tables (knots at (i + 0.5) / 15 of the
+     half diagonal, V = 2^(0.5 - 2^(v / 8192 - 1))) and squared, the camera removed 0.39 /
+     0.81 / 1.23 / 1.50 / 1.70 EV at r = 0.5 / 0.7 / 0.82 / 0.9 / 1.0. Measured falloff times
+     the removed falloff gives -0.74 / -1.32 / -1.81 / -2.20 / -2.81 EV, fitted below as pa
+     (corner -2.91 EV, max |V_pa / V - 1| = 6.8 %, from the piecewise-linear knot table).
+  3. Checks: Phillip Reeve measured 2.7 EV at f/5.6 to f/16 and 3.0 EV at f/4 (FE), and
+     OpticalLimits about 3 EV at f/4 RAW, 1.3-1.5 EV left with the camera correction. The
+     unsquared reading (darktable's current one) gives -1.96 EV and does not reproduce them.
+  Limits: a single scene, not a diffuser flat field; a 24 MP Sony sensor, whose pixel
+  response at steep corner angles may differ from the Z 7II's; the reading of the Sony
+  table is inferred from these checks, not documented. Estimated corner uncertainty
+  +-0.3 EV; f/4 is about 0.3 EV darker in the corners than this entry. Replace it with a
+  Z 7II flat-field series when available (LENS_CALIBRATION.md).
+
+  Licence: Creative Commons Attribution-ShareAlike 3.0 Unported (CC BY-SA 3.0),
+  https://creativecommons.org/licenses/by-sa/3.0/ , contributed under the licence of the
+  Lensfun database so that it can go upstream. Merged by gen_lens_table.py with the Lensfun
+  distortion entry of the same model (viltrox_14mm_misc.xml).
+-->
+<lensdatabase version="2">
+    <lens>
+        <maker>Viltrox</maker>
+        <model>Viltrox AF 14mm f/4.0 Z/FE</model>
+        <mount>Nikon Z</mount>
+        <mount>Sony E</mount>
+        <cropfactor>1</cropfactor>
+        <calibration>
+            <!-- Taken with Sony ILCE-7 (raw with in-camera shading compensation, removed) -->
+            <vignetting model="pa" focal="14" aperture="10" distance="1000" k1="-2.24290" k2="2.54581" k3="-1.16993"/>
+        </calibration>
+    </lens>
+</lensdatabase>

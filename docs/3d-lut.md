@@ -20,7 +20,9 @@
 ```text
 /
 ├── Z72APP.BIN
+├── Z72MAIN.BIN
 ├── Z72SLV.BIN
+├── Z72SMAIN.BIN
 └── LUT/
     ├── WARM.LUT
     ├── WARM.Y3D
@@ -123,7 +125,7 @@ Z 7II、1.70-r5，FX JPEG L（8256 × 5504）。以下为发布前 Y3D2、Y3D3 �
 
 ## 遇到问题
 
-- 看不到 L 槽时，请检查宿主版本和配套的主、副模块，并确认加载卡根目录的 `LUT/` 文件夹中同时有同名的 `.LUT` 和 `.Y3D` 文件。
+- 用 v0.44.0 从 SD 冷启动后，可在第一次打开的优化校准卡片页等待后台初始化完成，再左右翻页。仍看不到 L 槽时，请检查宿主版本和配套的主、副模块，并确认加载卡根目录的 `LUT/` 文件夹中同时有同名的 `.LUT` 和 `.Y3D` 文件。
 - 确认后退回原选择时，等相机处理完成再试。两个文件必须来自同一次转换，混搭或损坏会导致校验失败。
 - 出现「未能加载 Y3D4」时，请确认主、副模块来自同一版本，等写卡完成后重新选择。Y3D4 需要两侧都有足够的图像池空间，无法在内存不足时回退到压缩表。拍摄时若副侧完整表不可用，该张 JPEG 会跳过查表。[转换器源码及构建](../tools/cube_to_lut/README.md)
 
@@ -222,7 +224,7 @@ The [settings folder](quick-start.md#settings-folder) on the module card stores 
 
 ### Troubleshooting
 
-If L slots are missing, check the host version and both modules. Make sure the `LUT/` folder on the module card contains a `.LUT` and a `.Y3D` with the same base name. If selection fails, wait for processing to finish and verify both files came from the same export. If Y3D4 loading fails, check that both modules come from the same release, wait for card activity to stop and select the recipe again. Both image pools need enough free space. If the secondary table becomes unavailable at capture time, that JPEG skips grading. [NP3 B slots](flexible-color.md#english) still use `CUSTOMPC/`.
+With v0.44.0, you can wait for background initialization in the first Picture Control carousel opened after a cold boot from SD. If L slots are still missing, check the host version and both modules. Make sure the `LUT/` folder on the module card contains a `.LUT` and a `.Y3D` with the same base name. If selection fails, wait for processing to finish and verify both files came from the same export. If Y3D4 loading fails, check that both modules come from the same release, wait for card activity to stop and select the recipe again. Both image pools need enough free space. If the secondary table becomes unavailable at capture time, that JPEG skips grading. [NP3 B slots](flexible-color.md#english) still use `CUSTOMPC/`.
 
 ### Implementation and acknowledgements
 
@@ -240,6 +242,11 @@ We thank the [Wonder Lantern Z30](https://github.com/WonderLantern/wonder-lanter
 - [Dual-channel DMA](../extensions/plugins/live_lut/jpeg_dma.h) moves luma and chroma while the JPEG task grades independent rows. Main E6 workers can process embedded previews early. The aligned direct lookup processes four pixels at a time in Thumb-2.
 
 ## 版本更新 / Version history
+
+### v0.44.0
+
+- 修复从 SD 冷启动后，首次在照片 i 菜单中按 **OK** 打开「设定优化校准」时可能看不到 L 槽的问题。后台初始化可在卡片页内完成，随后可直接用左右键翻到 L 槽。已通过 Z 7 II 实机验证。
+- Fixed missing L slots when opening **Set Picture Control** with **OK** from the photo i menu for the first time after a cold boot from SD. Background initialization can finish while the carousel is open, and the left and right controls can then reach the L slots. Verified on a Z 7 II.
 
 ### v0.39.4
 

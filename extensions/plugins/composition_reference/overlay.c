@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: MIT */
 #include "reference.h"
+#include <stdint.h>
 #include "card_read.h"
 #include "display_state.h"
 #include "graphics.h"
@@ -20,9 +21,12 @@ enum {
 enum { REFERENCE_PARTIAL, REFERENCE_TOGGLE_FRAME, REFERENCE_SCRATCH, REFERENCE_RESTORE };
 enum asset_action { RELOAD, SELECT_IMAGE, SELECT_OPACITY, RESTORE_OPTIONS };
 
-/* The native menu and startup use staging. The graphics task reads only
- * the displayed copy, while holding the same asset lock as its publisher. */
-static _Alignas(64) struct composition_file staging,composition_asset;
+/* Only the menu and settings restore use staging. The graphics task
+ * reads the displayed copy while holding the asset lock. */
+static _Alignas(64) struct composition_file composition_asset;
+static struct composition_file *staging;
+static void *staging_owner;
+enum { STAGING_BYTES=(sizeof(struct composition_file)+63u)&~63u };
 static u32 composition_image_ready,composition_requested,composition_asset_busy,composition_revision;
 static u32 composition_painted,composition_repaint,composition_redrawn;
 static u32 composition_present_pending,composition_boot_pending;
@@ -64,17 +68,28 @@ const struct composition_file *composition_read(u32 slot)
     u32 file[10];
     if (!z72_reference_open(file,slot)) return 0;
     int ready=file[6]==REFERENCE_BYTES && !file[7] &&
-        card_read(file,&staging,sizeof(staging),REFERENCE_BYTES,1);
-    return card_close(file) && ready && reference_header_valid(staging.header) ? &staging : 0;
+        card_read(file,staging,STAGING_BYTES,REFERENCE_BYTES,1);
+    return card_close(file) && ready && reference_header_valid(staging->header) ? staging : 0;
 }
 
 int composition_asset_acquire(void)
 {
-    return !__atomic_exchange_n(&composition_asset_busy,1,__ATOMIC_ACQUIRE);
+    if (__atomic_exchange_n(&composition_asset_busy,1,__ATOMIC_ACQUIRE)) return 0;
+    staging_owner=CALL(0x1034fe31u,void *,u32,u32)(STAGING_BYTES+63u,0);
+    if (!staging_owner) staging_owner=CALL(0x1034fe31u,void *,u32,u32)(STAGING_BYTES+63u,1);
+    if (!staging_owner) {
+        __atomic_store_n(&composition_asset_busy,0,__ATOMIC_RELEASE);
+        return 0;
+    }
+    staging=(void *)(((uintptr_t)staging_owner+63u)&~(uintptr_t)63u);
+    return 1;
 }
 
 void composition_asset_release(void)
 {
+    CALL(0x1034fe7fu,void,void *)(staging_owner);
+    staging_owner=0;
+    staging=0;
     __atomic_store_n(&composition_asset_busy,0,__ATOMIC_RELEASE);
 }
 

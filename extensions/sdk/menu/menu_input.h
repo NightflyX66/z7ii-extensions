@@ -17,5 +17,8 @@ struct z72_menu_input_client {
 int z72_menu_input_prepare(void);
 void z72_menu_input_install(void);
 void z72_menu_input_wake(void);
+/* Call from GuiMnu. The shared timer has at most one pending owner. */
+int z72_menu_timer_schedule(z72_u32 delay,void (*callback)(void));
+void z72_menu_timer_cancel(void (*callback)(void));
 
 #endif

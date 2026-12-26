@@ -44,13 +44,28 @@ int z72_color_photo_mode(void)
     return !WORD(0xb25519b8u) && (mode<5u || mode>7u);
 }
 
-int z72_color_photo_ready(void)
+static int color_photo_context_ready(void)
 {
     u32 menu=BYTE(0xb1824f0cu),playback=BYTE(0xb1828174u),op=BYTE(0xb202be70u);
-    return z72_color_photo_mode() && !BYTE(0xb1821b18u) && WORD(0xb202f728u)==0xb1821b1cu &&
+    return z72_color_photo_mode() &&
         !WORD(0xb181dabcu) && (menu<1 || menu>3) && (playback<1 || playback>3) &&
         (op==0 || op==2 || op==5) && !BYTE(0xb202be70u+0x1a6u) &&
         (WORD(Z72_ACTIVE_OUTPUT_BITS)&7u) && WORD(0xb238d45cu);
+}
+
+int z72_color_photo_ready(void)
+{
+    return !BYTE(0xb1821b18u) && WORD(0xb202f728u)==0xb1821b1cu && color_photo_context_ready();
+}
+
+int z72_color_photo_setup_ready(void)
+{
+    u32 app=BYTE(0xb1821b18u);
+    if(app==0) return z72_color_photo_ready();
+    /* The photo graph stays active behind the i menu and its Picture Control app. */
+    return ((app==1 && WORD(0xb202f72cu)==0xb1823b30u) ||
+            ((app==3 || app==4) && WORD(0xb202f728u+app*4u)==0xb1821a08u)) &&
+           color_photo_context_ready();
 }
 
 int z72_color_live_target(u32 handle)

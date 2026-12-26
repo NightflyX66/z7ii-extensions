@@ -75,5 +75,5 @@ static const struct z72_feature_setup setup={
 __attribute__((visibility("hidden"))) const struct z72_feature z72_portrait_display={
     .setup=&setup,.prepare_hooks=portrait_input_ready,.install_hooks=portrait_input_install,.load_settings=restore,
     .update_live=portrait_live_before,.after_live=portrait_live_after,.layout_draw=portrait_draw,
-    .photo_i=&portrait_photo_i
+    .photo_i=&portrait_photo_i,.update_i_layout=portrait_menu_update,.observe_display_frame=portrait_menu_frame
 };

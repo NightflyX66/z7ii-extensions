@@ -89,25 +89,23 @@ static u32 cloud_b_edge(u32 view,int direction,u32 page_step)
     if(!view || !cloud_profile_count)
         return 0;
     u32 layout=WORD(view+0x28);
-    if(!layout || CLOUD_HALF(layout+0x14)!=CLOUD_PC_NATIVE_ROWS)
+    if(!layout || CLOUD_HALF(layout+0x14)!=CLOUD_PC_NATIVE_ROWS || !CLOUD_HALF(view+0x14))
         return 0;
     u32 first=CLOUD_HALF(view+0x18);
     u32 focus=first+CLOUD_HALF(view+0x16);
-    if(focus>=CLOUD_PC_NATIVE_ROWS)
+    u32 position=page_step ? first : focus;
+    if(position>=CLOUD_PC_NATIVE_ROWS)
         return 0;
-    if(direction<0)
-        return (page_step ? first : focus)==0 ? cloud_profile_count : 0;
-    u32 next=page_step ? first : focus+1u;
-    u32 visible=page_step ? CLOUD_PC_CARDS : 0;
-    for(u32 i=next;i<CLOUD_PC_NATIVE_ROWS;++i) {
-        u32 card=cloud_card(view,i);
-        if(!card || !WORD(card+0x28))
-            continue;
-        if(!visible)
-            return 0;
-        --visible;
+    u32 mode=page_step ? 0x10002u : 2u;
+    u32 steps=page_step && direction>0 ? CLOUD_PC_CARDS : 1u;
+    /* The native step skips unselectable rows and wraps at the ends. */
+    for(u32 i=0;i<steps;++i) {
+        u32 next=FN(0x10638a19u,u32,u32,u32,u32,u32,int)(view,mode,CLOUD_PC_NATIVE_ROWS,position,direction);
+        if(direction<0 ? next>=position : next<=position)
+            return direction<0 ? cloud_profile_count : 1u;
+        position=next;
     }
-    return 1;
+    return 0;
 }
 
 static char *cloud_number(char *label,u32 index)
@@ -857,7 +855,10 @@ static int cloud_i_consume(u32 key,u32 *result)
 
 static void cloud_i_notify(enum z72_photo_i_phase phase)
 {
-    if(!cloud_picker_ready()) return;
+    if(!cloud_picker_ready()) {
+        if(phase==Z72_PHOTO_I_OPENED) cloud_start_photo_init();
+        return;
+    }
     if(phase==Z72_PHOTO_I_CLOSING) {
         cloud_i_wheel_save();
         cloud_i_reset(&cloud_i_tiles[0]);
@@ -1197,9 +1198,26 @@ u32 cloud_picker_is_active(void)
     return cloud_picker_active;
 }
 
+static int cloud_attach_open_picker(void)
+{
+    if(cloud_picker_active) return 1;
+    /* A carousel opened during the background scan gets its widgets on
+     * the GUI task once the catalog and publisher are ready. */
+    if(!cloud_picker_ready() || CLOUD_BYTE(0xb1821b18u)!=1 || WORD(0xb202f72cu)!=CLOUD_PC_APP ||
+       !cloud_photo_picker() || !cloud_view_ready(cloud_view())) return 0;
+    cloud_picker_active=1;
+    cloud_ensure_catalog();
+    cloud_install_touch();
+    return 1;
+}
+
 static int cloud_picture_key(u32 key)
 {
-    if(!cloud_picker_active) return 0;
+    if(!cloud_picker_ready()) {
+        cloud_start_photo_init();
+        return 0;
+    }
+    if(!cloud_attach_open_picker()) return 0;
     cloud_picker_key(key);
     return 1;
 }
@@ -1365,6 +1383,7 @@ static void cloud_before_live(void)
 
 static void cloud_after_live(void)
 {
+    cloud_attach_open_picker();
     cloud_install_shooting_menu();
     static enum z72_inline_result hud_hook=Z72_INLINE_BUSY;
     if(hud_hook==Z72_INLINE_BUSY && cloud_picker_ready() && z72_color_photo_ready() &&

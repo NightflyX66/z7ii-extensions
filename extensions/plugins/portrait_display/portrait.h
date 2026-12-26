@@ -17,7 +17,8 @@ enum {
     MENU_TASK_STATE=0xb1824f0cu, PLAYBACK_TASK_STATE=0xb1828174u, SHOOTING_MODE=0xb25519b8u,
     LIVE_APP=0xb1821b1cu, I_MENU_APP=0xb1821a08u, I_MENU_STATE=0xb1821964u,
     LIVE_ADJUST_APP=0xb1821e48u, INFORMATION_APP=0xb1823598u,
-    PICTURE_APP=0xb1823b30u, COLOR_APP=0xb1823d84u, COLOR_DETAIL_APP=0xb1824e48u,
+    PICTURE_APP=0xb1823b30u, WB_APP=0xb1823d84u, DEVICE_INFO_APP=0xb1824e48u,
+    PICTURE_ID=1, WB_ID=10, DEVICE_INFO_ID=14,
     DISPLAY_SNAPSHOT=0xb202be70u, ORIENTATION_GET=0x103d4097u,
     DISPLAY_OUTPUTS=Z72_ACTIVE_OUTPUT_BITS, DRAW_TARGET=Z72_GRAPHICS_TARGET
 };
@@ -61,7 +62,8 @@ u32 rotation_enabled(void);
 enum page current_page(void);
 u32 menu_app_active(void);
 u32 menu_orientation(void);
-void set_menu_orientation(u32 orientation);
+u32 last_menu_orientation(void);
+void set_menu_orientation(u32 output,u32 orientation);
 u32 adjustment_orientation(void);
 void set_adjustment_orientation(u32 orientation);
 void set_external_app(u32 app);
@@ -82,6 +84,9 @@ u32 movie_meter_label(struct z72_lcd_box physical,struct z72_lcd_box *logical,u3
 int portrait_input_ready(void);
 void portrait_input_install(void);
 extern __attribute__((visibility("hidden"))) const struct z72_photo_i_client portrait_photo_i;
+void portrait_menu_frame(u32 route,u32 frame);
+void portrait_menu_update(void);
+u32 take_menu_rotation(u32 output,enum page page);
 void portrait_live_touch(u32 orientation);
 void portrait_live_before(void);
 void portrait_live_after(void);

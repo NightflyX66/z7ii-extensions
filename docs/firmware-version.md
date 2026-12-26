@@ -8,9 +8,9 @@ Open **Setup Menu → Custom firmware version** on the Nikon Z 7II to see the mo
 
 ## 副 E6 按请求唤醒 / Second EXPEED 6 on-demand wake
 
-从 v0.42.0 起，使用 `1.70-r5` 和同一卡上的配对主、副模块时，副 E6 的共享任务在空闲时等待请求。鸟类、飞机、车辆 AF、增强人脸识别、增强动物识别和照片 3D LUT 共用这条唤醒路径。请同时更新 `Z72APP.BIN` 和 `Z72SLV.BIN`。Z 7 II 实机已验证自动待机恢复后的首次鸟类 AF 和 JPEG 3D LUT 出片。
+从 v0.42.0 起，使用 `1.70-r5` 和同一卡上的配对主、副模块时，副 E6 的共享任务在空闲时等待请求。鸟类、飞机、车辆 AF、增强人脸识别、增强动物识别和照片 3D LUT 共用这条唤醒路径。更新当前组合时请按[安装说明](quick-start.md#复制模块)同步替换四个 BIN。Z 7 II 实机已验证自动待机恢复后的首次鸟类 AF 和 JPEG 3D LUT 出片。
 
-Starting with v0.42.0, the second EXPEED 6's shared worker waits for requests when idle on host `1.70-r5` with matching modules on the same card. Bird, Aircraft, and Vehicle AF, Enhanced face detection, Enhanced animal detection, and photo 3D LUTs share this wake path. Update both `Z72APP.BIN` and `Z72SLV.BIN` together. Testing on a Z 7 II verified Bird AF on the first AF-ON press after standby and JPEG capture with a 3D LUT.
+Starting with v0.42.0, the second EXPEED 6's shared worker waits for requests when idle on host `1.70-r5` with matching modules on the same card. Bird, Aircraft, and Vehicle AF, Enhanced face detection, Enhanced animal detection, and photo 3D LUTs share this wake path. When updating the current package, follow the [installation guide](quick-start.md#copy-the-module) to copy all four BIN files together. Testing on a Z 7 II verified Bird AF on the first AF-ON press after standby and JPEG capture with a 3D LUT.
 
 ## 导出日志 / Export log
 
@@ -18,9 +18,19 @@ Starting with v0.42.0, the second EXPEED 6's shared worker waits for requests wh
 
 In the Setup Menu, select **Export log** below **Custom firmware version**. The result appears on the right. Each successful export creates a new `Z72DGnnn.LOG` in the same settings folder on the module card with version, startup timing, focus-area box diagnostics, and movie diagnostics.
 
-从 v0.39.0 起，导出时还会检查两颗 EXPEED 6 已保存的异常记录。若相机无响应，请在重新开机后尽早导出。主侧支持 1.70-r4 和 1.70-r5。副侧需要 1.70-r5，并从同一卡加载本版配对的 `Z72APP.BIN` 和 `Z72SLV.BIN`。副模块在启动时读取记录。
+在此分支中，模块启动时会扫描一次主配置目录，跳过不存在的 CFG 和 BAK 文件。若无法可靠地读取目录，则按原方式逐个尝试打开文件。`startup_cfg_ms` 是配置读取总耗时（包括扫描），其中 `startup_cfg_user_ms` 包括 U 档目录检查、读取和缓存生成。`startup_cfg_skipped` 只统计主目录中省去的文件打开次数。`startup_u_cached` 和 `startup_u_built` 分别标记读取和新建缓存的 U 档。U1、U2、U3 对应 1、2、4，多个档位的数值相加。
 
-Starting with v0.39.0, **Export log** also checks for saved crash reports from both EXPEED 6 processors. If the camera freezes, export as soon as you can after restarting. The main processor supports hosts 1.70-r4 and 1.70-r5. The second processor reads its report at startup and requires 1.70-r5 with matching `Z72APP.BIN` and `Z72SLV.BIN` files from this release on the same card.
+On this branch the module scans the top-level settings folder once at startup. When neither a CFG nor a BAK is listed for a setting, it can skip both opens. If the scan fails or the listing is ambiguous, the module tries the files as usual. `startup_cfg_ms` measures settings loading including directory scans. `startup_cfg_user_ms` is the part spent scanning, reading and building [U-mode summaries](user-settings.md#u-mode-startup-cache-on-this-branch). `startup_cfg_skipped` counts only top-level file opens avoided. These timings cover only part of the interval before the shooting display is ready.
+
+`startup_u_cached` reports the slots loaded from a summary. `startup_u_built` reports the slots whose summaries were created or rebuilt. Add 1 for U1, 2 for U2 and 4 for U3. With U1 and U2 saved, the first startup should report 0 and 3. An unchanged restart should report 3 and 0. Both values can be zero if the card has no saved slots or the module used the original files without creating a summary.
+
+v0.45.0 的[机内合成](pixel-shift.md#机内合成)仅在内存中保留最近一次任务的统计。若要保存，请在待机或下一次合成前手动导出。查看 `[pixel_merge]` 中的 `format`（格式）、`frames`（张数）、`elapsed_ms`（总耗时，毫秒）、`result`（结果）和 `output_path`（输出路径）。合成结束不会自动生成日志。
+
+In v0.45.0, [in-camera merge](pixel-shift.md#in-camera-merge) keeps the latest statistics in memory. To save them, export manually before standby or the next merge. The `[pixel_merge]` section includes the format, frame count, elapsed time in milliseconds, result and output path. Finishing a merge does not create a log automatically.
+
+从 v0.39.0 起，导出时还会检查两颗 EXPEED 6 已保存的异常记录。若相机无响应，请在重新开机后尽早导出。当前组合使用 `1.70-r5`，主、副模块从同一卡加载，副模块在启动时读取记录。 [标准包安装](quick-start.md#复制模块)
+
+Starting with v0.39.0, **Export log** also checks for saved crash reports from both EXPEED 6 processors. If the camera freezes, export as soon as you can after restarting. The current package runs on `1.70-r5` and loads both modules from the same card. The second processor reads its report at startup. [Standard package installation](quick-start.md#copy-the-module)
 
 查看 `Z72DGnnn.LOG` 末尾的 `[exception]`。Check the `[exception]` section at the end of `Z72DGnnn.LOG`.
 
@@ -43,6 +53,10 @@ Starting with v0.43.0, the readable prefix of an incomplete report is saved as a
 导出不会清除记录。部分故障来不及保存，新记录也可能覆盖旧记录。请核对附件中的 UTC 时间，保留同编号文件。日志可能包含设备信息和内存内容，公开分享前请检查。
 
 Exporting leaves saved reports intact. Some failures leave no report, and a later crash can overwrite an earlier one. Check the UTC timestamp in each report and keep files with the same number together. Review logs for device information and memory contents before sharing them publicly.
+
+从 v0.45.0 起，`[dynamic_area_af]` 记录[动态区域 AF](photo-af-area.md) 的状态。`medium_selected` 为 1 表示已选 M。`prepare_hook` 和 `select_hook` 均为 1 时，两处辅助测距处理已就绪。`medium_prepare_frames` 和 `medium_select_frames` 分别统计准备和筛选阶段扩大范围的次数，`medium_display_frames` 统计辅助点绘制次数。绘制次数不能说明合焦率。
+
+Starting with v0.45.0, `[dynamic_area_af]` reports [Dynamic-area AF](photo-af-area.md#english) status. A value of 1 for `medium_selected` means M is selected. Both `prepare_hook` and `select_hook` read 1 when ready. `medium_prepare_frames` and `medium_select_frames` count range expansions during preparation and selection. `medium_display_frames` counts assist-dot draws and does not measure focus accuracy.
 
 从 v0.33.1 起，`[wide_af_bitmap]` 记录[自定义宽区域 AF](custom-wide-area-af.md) 的取景框绘制情况。C1 和 C2 共用本次开机的峰值和计数。若出现彩线，请在关机前导出日志。
 
@@ -78,17 +92,25 @@ The `state` field in `[shoulder_countdown]` reports whether the exposure countdo
 
 In `[control_panel_battery]`, `mode` records the switch and `state` records runtime status. `active` means the hooks are installed. `unsupported host` applies to hosts other than `1.70-r5`. `percent` is the panel reading, capped at 99, with 0 for an unavailable reading. `shown` records the last submitted number, with 0 for a frame without a number and 4294967295 for a pending or dropped frame. `no_room_now` is 1 when Nikon's last frame had no room for the digits. [Control panel battery %](control-panel-battery.md#english)
 
-飞机与车辆的 `[aircraft_af_perf]` 和 `[vehicle_af_perf]` 把主 E6 推理、副 E6 推理及往返耗时分别记录为 `local_*`、`slave_*` 和 `peer_*`，单位为微秒。鸟类和人物继续使用 `[bird_eye]` 与 `[people_af]`。[飞机实机计时](aircraft-af.md#v0410) · [车辆实机计时](vehicle-af.md#v0410)
+飞机与车辆的 `[aircraft_af_perf]` 和 `[vehicle_af_perf]` 把主 E6 推理、副 E6 推理及往返耗时分别记录为 `local_*`、`slave_*` 和 `peer_*`，单位为微秒。鸟类和人物继续使用 `[bird_eye]` 与 `[people_af]`。[飞机实机计时](aircraft-af.md#v0450) · [车辆实机计时](vehicle-af.md#v0450)
 
-The `[aircraft_af_perf]` and `[vehicle_af_perf]` sections report main-processor inference, second-processor inference and complete round trips as `local_*`, `slave_*` and `peer_*`, in microseconds. Bird and People AF retain `[bird_eye]` and `[people_af]`. [Aircraft timing](aircraft-af.md#v0410) · [Vehicle timing](vehicle-af.md#v0410)
+The `[aircraft_af_perf]` and `[vehicle_af_perf]` sections report main-processor inference, second-processor inference and complete round trips as `local_*`, `slave_*` and `peer_*`, in microseconds. Bird and People AF retain `[bird_eye]` and `[people_af]`. [Aircraft timing](aircraft-af.md#v0450) · [Vehicle timing](vehicle-af.md#v0450)
 
-从 v0.43.0 起，`[bird_eye]` 以 `model=bird_twostage` 标识两阶段模型。`peer_*` 记录主副核往返，`local_*` 记录主核本地推理，单位均为毫秒。`eye_submitted` 记录提交给相机 AF 的眼点次数。 [鸟类 AF](bird-af.md#v0430)
+同一次开机内多次导出的计数会累计。比较两次导出时，分别对 `peer_runs` 和 `peer_hits` 取差值。`peer_hits` 统计副核返回候选框的次数，无法据此计算实际合焦率。
 
-Starting with v0.43.0, `[bird_eye]` identifies the two-stage model as `model=bird_twostage`. `peer_*` reports companion request round trips and `local_*` reports main-processor inference, both in milliseconds. `eye_submitted` counts eye points submitted to camera AF. [Bird AF](bird-af.md#v0430)
+Counters accumulate across exports during the same session. Subtract the previous `peer_runs` and `peer_hits` values to measure an interval. Each hit means the secondary processor returned a candidate box. These counters cannot measure focus accuracy.
 
-从 v0.42.0 起，`[pet_af]` 分别记录副 E6 模型推理 `slave_*` 和主副核请求往返 `peer_*`，单位为微秒。`valid_heads`、`confirmed` 和 `applied` 分别记录单帧检查、两帧确认和提交原厂候选后的累计数量。v0.43.0 同时记录导出时的 `mode`、眼部推理 `dbg_eye_ran` 和模型眼锁 `dbg_eye_lock`。这两项是累计计数。 [增强动物识别](enhanced-animal-detection.md)
+`[bird_eye]` 的 `model=bird_twostage` 表示鸟类两阶段模型。`peer_*` 和 `local_*` 的耗时分别表示副核往返和主核本地推理，单位为毫秒。`applied` 记录带有效眼点的检测结果，`eye_submitted` 记录提交给相机 AF 的眼点次数。两者在不同环节计数。v0.45.0 没有单独统计快速路径的触发次数。 [鸟类 AF 实机记录](bird-af.md#v0450)
 
-Starting with v0.42.0, `[pet_af]` reports second-processor inference (`slave_*`) and whole request round trips (`peer_*`) in microseconds. `valid_heads`, `confirmed`, and `applied` count candidates that pass single-frame checks, agree across two frames, and are submitted to Nikon AF, respectively. v0.43.0 also records the `mode` at export time and cumulative counts for eye-stage runs (`dbg_eye_ran`) and model eye locks (`dbg_eye_lock`). [Enhanced animal detection](enhanced-animal-detection.md#english)
+In `[bird_eye]`, `model=bird_twostage` identifies the two-stage bird detector. The `peer_*` and `local_*` durations measure companion round trips and main-processor inference in milliseconds. `applied` counts detections with a valid eye point. `eye_submitted` counts eye points written to camera AF at a later stage. v0.45.0 does not count fast-path uses separately. [Bird AF camera results](bird-af.md#v0450)
+
+v0.45.0 的 `[pet_af]` 使用 `model=gen4_twostage_s1v8_s2v8`，`mode=on/off` 表示导出时的增强开关。原厂已有候选时，`native_faces` 增加，跳过本次补检。`slave_*` 和 `peer_*` 的耗时分别表示副核推理和主副核往返，单位为微秒。
+
+`valid_heads`、`confirmed` 和 `applied` 依次记录单帧有效候选、两帧确认和提交原厂 AF 的次数。`dbg_eye_ran` 和 `dbg_eye_lock` 记录眼部模型运行和锁定次数。眼部锁定后仍需通过确认和当前画面复核。比较同次开机的两份日志时，对各计数取差值。 [增强动物识别](enhanced-animal-detection.md)
+
+In v0.45.0, `[pet_af]` reports `model=gen4_twostage_s1v8_s2v8` and the switch state at export as `mode=on/off`. When Nikon supplies a candidate, `native_faces` increases and the module skips that detection. The `slave_*` and `peer_*` durations measure inference and round trips in microseconds.
+
+`valid_heads`, `confirmed` and `applied` count valid single-frame candidates, two-frame confirmations and submissions to Nikon AF. `dbg_eye_ran` and `dbg_eye_lock` count eye-stage runs and model eye locks. A lock still requires confirmation and a check against the current frame. Subtract successive counters within one session to measure an interval. [Enhanced animal detection](enhanced-animal-detection.md#english)
 
 ## 版本更新 / Version history
 

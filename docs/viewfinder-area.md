@@ -3,7 +3,8 @@
 **照片拍摄菜单 → 取景区域**为后屏（LCD）和电子取景器（EVF）的照片实时取景提供居中遮幅。
 
 - **取景区域**可以选择 **原厂**（默认），或 **1:1、5:4、4:3、16:9、2:1、2.39:1、65:24 XPAN**。选择「原厂」时，右侧状态显示 `3:2`，实际取景沿用原厂「选择影像区域」。
-- **图片裁切**从 v0.42.0 起提供。默认 **OFF**，画幅只用于取景遮幅。设为 **ON** 时，JPEG 主图按取景画幅裁切，NEF 写入可重置的 XMP 裁切框，并保留原厂 RAW 像素和内嵌预览。Lightroom 可套用或重置此裁切。机内普通回放可能先显示原厂内嵌预览，放大独立 JPG 时可查看裁后的主图。
+- **图片裁切**从 v0.42.0 起提供。默认 **OFF**，画幅只用于取景遮幅。设为 **ON** 时，JPEG 主图按取景画幅裁切，NEF 保留原始 RAW 像素并写入可重置的 XMP 裁切框。Lightroom 可套用或重置此裁切。
+- 从 v0.45.0 起，开启「图片裁切」时，JPG 和 NEF 的内嵌缩略图、小预览和大预览也采用相同的居中裁切。机内回放使用裁后的预览。缩略图沿用 160 × 120 画布，裁后构图居中显示。
 
 进入任一子菜单时会聚焦当前选项。按 OK 保存，右侧状态随之刷新。返回或取消时保留原设置。图片裁切适用于原厂 FX 或 16:9 影像区域下的 JPEG L、NEF L，需使用 `1.70-r5` 宿主及同一卡上的配对主、副模块。
 
@@ -40,7 +41,8 @@
 **Photo Shooting Menu → Viewfinder area** adds a centered framing mask to photo live view on the rear monitor and EVF.
 
 - **Viewfinder area** offers **Original** (default), **1:1, 5:4, 4:3, 16:9, 2:1, 2.39:1, and 65:24 XPAN**. The right-hand value reads `3:2` for Original, and Nikon's **Choose image area** governs the framing.
-- **Image crop** was added in v0.42.0 and defaults to **OFF**, limiting the framing mask to live view. With the switch **ON**, the main JPEG matches the selected framing and the NEF contains a reversible XMP crop. Nikon RAW pixels and embedded previews are preserved. Lightroom can apply or reset the crop. Standard camera playback may first show the Nikon embedded preview. Zoom into the standalone JPEG to view the cropped main image.
+- **Image crop** was added in v0.42.0 and defaults to **OFF**, limiting the framing mask to live view. With the switch **ON**, the main JPEG matches the selected framing. The NEF retains the original RAW pixels and carries a reversible XMP crop that Lightroom can apply or reset.
+- Starting in v0.45.0, **Image crop** also applies the same centered crop to thumbnails and both embedded previews in JPG and NEF files. Camera playback uses the cropped previews. Thumbnails center the cropped image on the standard 160 × 120 canvas.
 
 Each submenu opens on the saved selection. Press OK to save and refresh the value. Back and Cancel keep the previous selection. Image crop supports JPEG Large and NEF Large with Nikon FX or 16:9 image area. It requires host firmware `1.70-r5` and matching main and companion modules on the same card.
 

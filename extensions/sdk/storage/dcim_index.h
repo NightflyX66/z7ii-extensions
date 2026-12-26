@@ -57,12 +57,12 @@ static inline int dcim_file_path(z72_u32 id,char path[DCIM_PATH_BYTES])
     return dcim_resolve_path(id,path,0,0,Z72_CARD_CALL(0x10567c09u,void *,z72_u32));
 }
 
-static int dcim_photo_path(z72_u32 id,char path[DCIM_PATH_BYTES])
+static inline int dcim_photo_path(z72_u32 id,char path[DCIM_PATH_BYTES])
 {
     return dcim_media_path(id,path,0,0);
 }
 
-static z72_u32 dcim_media_key(z72_u32 id)
+static inline z72_u32 dcim_media_key(z72_u32 id)
 {
     return (id&15u)<=1u ? id&~15u : id; /* Only JPEG and NEF share one selection. */
 }

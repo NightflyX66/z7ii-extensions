@@ -6,9 +6,13 @@
 
 English · [简体中文](README.md)
 
-[Installation guide](docs/quick-start.md#english) · [Download](https://github.com/JKWTCN/z7ii-extensions/releases/latest) · [Features](#features) · [FAQ](#faq) · [Reporting issues](#reporting-issues) · [Version history](Version.md) · [Building](#building)
+[Installation guide](docs/quick-start.md#english) · [Download](https://github.com/JKWTCN/z7ii-extensions/releases) · [Features](#features) · [FAQ](#faq) · [Reporting issues](#reporting-issues) · [Version history](Version.md) · [Building](#building)
 
 </div>
+
+**z8-ui fork · v0.45.0 · host 1.70-r5**
+
+This branch keeps separate monitor and viewfinder pages, one shared [AF subject](docs/af-detection.md#english), separate area and subject icons, and the f2 area shortcuts. The download links and `releases/latest` contain the upstream release. To use the fork, [build from source](#building) and use the four files from `artifacts/card-release` together.
 
 Z7II Extensions is an open-source project based on Nikon’s **C 1.70** firmware. At startup, the host firmware loads a native C module from a memory card. Once you install a compatible host, you can update the extensions by replacing files on the card. You can access the new features through the camera’s shooting menus, i menu, and custom controls.
 
@@ -21,27 +25,22 @@ Z7II Extensions is an open-source project based on Nikon’s **C 1.70** firmware
 
 On a Mac, [build Z7II Tools and its five standalone commands](tools/macos/README.md) locally. The camera runs the extensions from the card. No desktop app has to stay open.
 
-| Your current setup                                | What to do                                                                                                                                                                                       |
-| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| First installation or host older than `1.70-r4` | Follow the [illustrated guide](docs/quick-start.md#install-the-host-firmware) to build and install the `1.70-r5` host from Nikon’s original C 1.70 update package, then copy the module files. |
-| Host `1.70-r4`                                  | Update the main module directly. Upgrade the host first if you need any of the `1.70-r5` features below.                                                                                       |
-| Host `1.70-r5`                                  | Update the files on the card. If you use the companion module, replace both modules together.                                                                                                    |
+| Your current setup | What to do |
+| --- | --- |
+| First installation or host older than `1.70-r5` | Follow the [illustrated guide](docs/quick-start.md#install-the-host-firmware) to build and install the `1.70-r5` host from Nikon’s original C 1.70 update, then copy the module files. |
+| Host `1.70-r5` already installed | Update all four BIN files on the card. |
 
-Photo 3D LUTs, Film simulation, and second-processor support for Bird AF, Aircraft AF, Vehicle AF, and enhanced face detection require host `1.70-r5`. Copy `Z72APP.BIN` and `Z72SLV.BIN` from the same release to the root of the same card. [Dual EXPEED 6 verification](docs/bird-af.md#双-e6-验证--dual-expeed-6-verification)
-
-[Download the module ZIP](https://github.com/JKWTCN/z7ii-extensions/releases/latest) · [Browse release files](releases/latest/) · [Module version](releases/latest/VERSION) · [Module checksums](releases/latest/SHA256SUMS) · [Tool checksums](releases/SHA256SUMS)
+[Download the standard card package](https://github.com/JKWTCN/z7ii-extensions/releases) · [Tool checksums](releases/SHA256SUMS)
 
 ### Copy the module files
 
 1. Wait for card activity to stop. Turn off the camera, remove the battery, then remove the card. Always power down completely before replacing or removing modules.
-2. Extract the ZIP and copy the files you need to the **root of the same card**. Check the [example folder layout](docs/quick-start.md#copy-the-module).
+2. Extract the ZIP and copy `Z72APP.BIN`, `Z72MAIN.BIN`, `Z72SLV.BIN`, and `Z72SMAIN.BIN` to the **root of the same card**. Use the included `SHA256SUMS` to verify the files. [Card file guide](docs/quick-start.md#copy-the-module)
 3. Reinsert the card and battery. Wait for the card access lamp next to the **i** button to go out before turning on the camera.
 
 | File                                        | Purpose                                                                                                                               |
 | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| [Z72APP.BIN](releases/latest/Z72APP.BIN)     | Required main module. You can use it alone if you don’t need the companion module or extra resources.                                |
-| [Z72SLV.BIN](releases/latest/Z72SLV.BIN)     | Companion module for the second EXPEED 6 on host `1.70-r5`. Use it with the main module.                                            |
-| [Z72NPCAL.BIN](releases/latest/Z72NPCAL.BIN) | Calibration file for [Flexible Color](docs/flexible-color.md#english). Place compatible NP3 presets in `CUSTOMPC/` on the same card. |
+| `Z72NPCAL.BIN` | Calibration file for [Flexible Color](docs/flexible-color.md#english). Place compatible NP3 presets in `CUSTOMPC/` on the same card. |
 | `SHUTTER1.WAV` through `SHUTTER5.WAV`   | Five optional [shutter sound samples](docs/shutter-sound.md).                                                                          |
 
 ### Checking the module and host firmware versions
@@ -60,15 +59,16 @@ Follow the feature links for menu locations, supported modes, and on-camera test
 
 | Feature                                                                          | Description                                                                                                                                                          |
 | -------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [Photo AF-area mode](docs/photo-af-area.md#english) | Choose the area and subject on separate i-menu rows. Wide-area S supports detection, and AF-C offers Dynamic-area S and M |
 | [Bird AF](docs/bird-af.md#english)                                                | Detects birds in auto-area and wide-area AF. Falls back to the head when eye detection is uncertain                                                                  |
 | [Enhanced face detection](docs/enhanced-face-detection.md#english)                | Supplements Nikon’s detection with head, face, and eye detection in people modes and C1/C2                                                                          |
-| [Enhanced animal detection](docs/enhanced-animal-detection.md#english)            | Experimental cat and dog head detection with Off, Cat, and Dog modes. Requires host 1.70-r5 and matching modules                                                                  |
+| [Enhanced animal detection](docs/enhanced-animal-detection.md#english)            | One switch enables supplementary head and eye detection for cats and dogs. Nikon detection takes priority.                                                                        |
 | [Subject AF occlusion guard](docs/subject-af-shield.md#english)                   | Compares phase samples within the subject in photo AF-S and AF-C to reduce interference from foreground objects. Off by default.                                     |
 | [Aircraft AF](docs/aircraft-af.md#english)                                        | Aircraft detection in photo AF-S and AF-C, with auto-area, wide-area, C1/C2, and offline evaluation results                                                          |
 | [Vehicle AF](docs/vehicle-af.md#english)                                          | Vehicle detection in photo AF-S and AF-C, with auto-area, wide-area, C1/C2, and offline evaluation results                                                           |
 | [Multiple subject AF boxes](docs/subject-af-multiple-boxes.md#english)            | Shows multiple subjects and both detected eyes in photo Auto-area AF, Wide-area L, C1, and C2. An optional switch lets direction keys select a subject in wide areas |
-| [Custom wide-area AF (C1/C2)](docs/custom-wide-area-af.md#english) | Set the width and height of two independent photo AF rectangles |
-| [AF Detection options](docs/af-detection.md#english) | Choose a shared subject for Wide-area AF (L), C1, C2 and Auto-area AF, or turn detection off |
+| [Custom wide-area AF (C1/C2)](docs/custom-wide-area-af.md#english) | Set the size of each custom photo AF area |
+| [AF Detection options](docs/af-detection.md#english) | Choose a shared subject for Wide S, L, C1, C2 and Auto-area in the Photo Shooting Menu or the two-row i menu |
 | [Subject tracking](docs/subject-tracking.md#english)                              | Start tracking with a half-press or AF-ON in photo AF-C. The targeting reticle returns after power-up                                                                |
 | [Reacquire after occlusion](docs/focus-improvements.md#reacquire-after-occlusion) | Helps reacquire a briefly occluded subject in photo AF-C. The Photo Shooting Menu switch is off by default.                                                          |
 | [AF-C focus confirmation](docs/afc-focus-feedback.md#english)                     | The focus box turns green in photo AF-C. Choose AF-S only, AF-C only, or both. By default, AF-C beeps once per shutter half-press or AF-ON hold                      |
@@ -79,13 +79,18 @@ Follow the feature links for menu locations, supported modes, and on-camera test
 | Feature                                                               | Description                                                                                                                                                                                                           |
 | --------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | [Pre-capture](docs/jpeg-pre-capture.md)                                | Half-press the shutter or press AF-ON to buffer 0.3, 0.5, 0.7, or 1 second of JPEG, RAW+JPEG, or RAW images before a full press                                                                                       |
+| [Release mode](docs/user-settings.md#release-mode)                     | Remembers Single frame, Continuous L, H or H extended, or Self-timer and its delay across power cycles in AUTO, P, S, A, and M. |
 | [Control-panel exposure countdown](docs/shoulder-countdown.md#english) | Automatically shows remaining seconds from 1″ to 30″ during standard timed exposures on host `1.70-r5`                                                                                                            |
+| [Self-timer lamp](docs/self-timer-lamp.md#english)                     | Turn off the green countdown light without changing AF assist, red-eye reduction, or the self-timer beep. On by default.                                                                                          |
 | [Trap focus](docs/trap-focus.md#english)                               | Releases on focus confirmation, with button or continuous detection and a selectable shot count. Non-CPU lenses can trigger it via the electronic rangefinder.                                                        |
 | [Auto capture](docs/auto-capture.md#english)                           | Focus and shoot a burst based on subject size or motion direction and speed. Set the target area, shot count, and interval                                                                                            |
 | [Pixel shift shooting](docs/pixel-shift.md#english)                    | Capture 4, 8, 16, or 32 uncompressed 14-bit NEFs using sensor shift. Merge in-camera or in NX Studio                                                                                                                  |
+| [Advanced pixel-shift merge](docs/advanced-pixel-shift/README.md) | Fast and Adaptive DNG, with dual EXPEED 6 processing across all six in-camera merge formats |
+| [Lens metadata](docs/advanced-pixel-shift/LENS_METADATA.md) | Fill photo lens brand completes blank LensMake fields in newly captured NEF and JPEG files from recognized lens models. Off by default |
 | [Photo 3D LUTs](docs/3d-lut.md#english)                                | Use the [Windows converter](releases/cube-to-lut.exe) to create file pairs in `LUT/` on the module card. L01–L16 offer ISP preview, a full 256³ lookup for JPEGs, and adjustable base Picture Control and strength |
 | [Film simulation](docs/film-simulation.md#english)                     | Add adjustable grain to JPEGs with stock Picture Controls or 3D LUTs                                                                                                                                                  |
 | [Soft glow](docs/soft-glow.md#english)                                 | Add Black mist or White mist to JPEGs independently, with three strength settings                                                                                                                                     |
+| [Skin softening](docs/skin-softening.md#english) | Soften skin in the main JPEG using face boxes from the current exposure, with Off, Low, Standard and High settings |
 | [Flexible Color](docs/flexible-color.md#english)                       | Preview NP3 presets from the module card in the photo i menu. Dedicated B slots retain your selection across restarts                                                                                                 |
 | [Silent shutter sound](docs/shutter-sound.md)                          | Play custom WAV files from the module card, with preview, five volume levels, and burst playback options                                                                                                              |
 
@@ -94,14 +99,15 @@ Follow the feature links for menu locations, supported modes, and on-camera test
 | Feature                                                          | Description                                                                                                                                                                                                                                                                                           |
 | ---------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | [Composition reference](docs/composition-reference.md#english)    | Choose from six thumbnails, edit and upload via a browser, and press a button for an adjustable-opacity overlay in photo live view                                                                                                                                                                    |
-| [Viewfinder area](docs/viewfinder-area.md#english)                | Seven photo framing ratios on the rear monitor and EVF, including 65:24 XPAN. Optional Image crop crops JPEGs and saves a reversible crop in NEF.                                                                                                                                                     |
+| [Viewfinder area](docs/viewfinder-area.md#english)                | Seven photo framing ratios on the rear monitor and EVF, including 65:24 XPAN. Optional Image crop crops the main JPEG and the embedded JPG and NEF previews. NEF retains its RAW pixels and a reversible crop.                                                                                                                                                     |
 | [Starlight view](docs/starlight-view.md#english)                  | Lifts shadows in photo live view for low-light framing.                                                                                                                                                                                                                                               |
 | [Photo shooting highlights](docs/photo-highlights.md)             | Independent photo highlight stripes on LCD and EVF, with two patterns and eight thresholds                                                                                                                                                                                                            |
 | [Exposure graph and virtual horizon](docs/histogram-horizon.md)   | Histogram or luma waveform for photo live view, movie standby, and recording, with graph overlay on the photo virtual horizon page                                                                                                                                                                    |
 | [Virtual horizon style](docs/virtual-horizon.md#english)          | Select the central Type A display, Type B edge scales, or the Z 7II Type C display in the Setup Menu                                                                                                                                                                                                  |
 | [Framing grid](docs/framing-grid.md)                              | Off, 2×2, 3×3, 4×4, and Golden ratio, with persistent settings                                                                                                                                                                                                                                     |
-| [Portrait display](docs/portrait-ui.md)                           | Rear-screen photo/video information, audio meters, i menu, and histogram rotate with the camera                                                                                                                                                                                                       |
+| [Portrait display](docs/portrait-ui.md)                           | Photo and movie i menus rotate on the rear screen and in the EVF. Rear-screen shooting information, audio meters and the histogram also rotate                                                                                                                                                        |
 | [Custom DISP pages](docs/custom-disp.md) | Four pages each for the monitor and viewfinder, with separate basic and detailed shooting info switches. The monitor also supports the native information display. |
+| [Simple exposure comp display](docs/custom-disp.md#simple-exposure-comp-display) | Shows the value beside the ± icon, including `0.0Ev`. Photo and movie switches default to Off, preserving Nikon’s original display in each mode. |
 | [Focal length display](docs/focal-length.md) | Shows the current focal length for manual zoom lenses that report it electronically. Custom photo pages include it in Detailed shooting info |
 | [Manual focus distance](docs/focus-distance.md#english)           | Shows meters or `∞` above the stock focus scale, including focus-ring adjustments in MF, AF-S, and AF-C and rear-monitor portrait layouts                                                                                                                                                          |
 | [Non-CPU lens focus assist](docs/non-cpu-focus-assist.md#english) | Shows sharpness within the focus point on the rear monitor and EVF. The electronic rangefinder is on by default and shows near or far arrows and a green focus box near the center. Supports Nikon and reversed ring directions, an f2 long-press shortcut, and an optional persistent N/R indicator. |
@@ -130,7 +136,8 @@ Follow the feature links for menu locations, supported modes, and on-camera test
 | [My Menu](docs/my-menu.md#english)                                 | Add, remove, and rank extension favorites in Nikon My Menu. The module card stores the list and its order.                                            |
 | [U1, U2, and U3 extension settings](docs/user-settings.md#english) | Save and reset photo and movie extension settings per slot through the camera menus. Each extension has its own CFG on the module card.               |
 | [Screen capture](docs/screen-capture.md#english)                   | Save menus, live view, or playback information as JPEG, BMP, or both with one assigned f2 button.                                                     |
-| [Menu help and values](docs/menu-help.md#english)                  | On-camera `?` help for five photo extensions and Nikon-style pictures for current settings                                                          |
+| [Inertial menu scrolling](docs/menu-scroll.md#english)             | Enable **Elegant animation** in the Setup Menu to flick through vertical lists and tap to stop. Off by default.                                              |
+| [Menu help and values](docs/menu-help.md#english)                  | Press `?` for help in the Photo Shooting and Setup menus. Some settings show their current values as Nikon-style pictures.                            |
 | [Menu localization](docs/menu-localization.md)                     | English, Simplified Chinese, and Traditional Chinese labels for the extension settings                                                                |
 | [Export log](docs/firmware-version.md#导出日志--export-log)        | Save startup, focus box, and recording diagnostics to the module card from the Setup Menu                                                             |
 
@@ -138,10 +145,12 @@ Follow the feature links for menu locations, supported modes, and on-camera test
 
 | Feature                                                | Description                                                                                                                        |
 | ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
+| [Keep playback and menus on LCD](docs/lcd-hold.md#english) | Two Setup Menu switches keep playback or full menus on the LCD when you cover the eye sensor. Press `?` for help.                  |
 | [Upside-down photo playback](docs/inverted-playback.md) | Automatically rotates JPG and NEF photos upright. The dedicated Playback Menu switch is on by default.                             |
 | [Burst playback](docs/burst-playback.md#english)        | Group bursts in thumbnails, use the sub-selector to move between and within bursts in full frame, and keep groups across restarts. |
 | [Filtered playback](docs/filtered-playback.md)          | Filter full-frame and thumbnail playback by protection, image type, rating, and date                                               |
 | [Browser gallery](docs/browser-gallery.md#english)      | Browse CFexpress/XQD and SD photos, filter by card, rating, protection, or date, and download original JPG and NEF files           |
+| [Android transfer](docs/android-transfer.md#english) | Send original JPEGs from the playback i menu or select a batch in the Setup Menu, then accept with system sharing on the phone |
 | [FTP upload](docs/ftp-upload.md#english)                | Select photos and videos from both cards in one grid and batch upload with an optional 4 MiB send buffer                           |
 | [Wi-Fi settings](docs/wifi-settings.md)                 | Select the operating region, toggle 80 MHz hotspot mode, connect to 5 GHz networks, or create a Wi-Fi 5 hotspot                    |
 
@@ -151,7 +160,7 @@ Choose the Wi-Fi region where you actually use the camera. On-camera tests do no
 
 ### Why does the camera still show the old module version?
 
-When both cards are ready and both contain `Z72APP.BIN`, the host gives **SD priority**. If you updated only the CFexpress card, check the version screen for `BIN: SD`. In testing, the module loaded faster from CFexpress. To load from that card, fully power down and move the main module off the SD card.
+When both cards are ready and both contain `Z72APP.BIN`, the host gives **SD priority**. If you updated only the CFexpress card, check the version screen for `BIN: SD`. In testing, the module loaded faster from CFexpress. To load from that card, fully power down and move `Z72APP.BIN` off the SD card.
 
 To temporarily disable extensions, fully power down and remove `Z72APP.BIN` from both cards. The host firmware stays on the camera.
 
@@ -206,14 +215,13 @@ Train bird, aircraft, vehicle, people, or pet models using public datasets and t
 To build the combined module, use Python 3.12 with LLVM’s `clang` and `ld.lld` on your PATH. Use Clang with `#embed` support and choose an output file that does not already exist.
 
 ```powershell
-python -B extensions/build_modules.py --output artifacts/Z72APP.BIN
+python -B extensions/build_modules.py --output artifacts/release-modules/Z72APP.BIN --slave-output artifacts/release-modules/Z72SLV.BIN
+python -B tools/build_ad_card_host.py --baseline releases/latest --modules-dir artifacts/release-modules --output-dir artifacts/card-release
 ```
-
-Add `--slave-output artifacts/Z72SLV.BIN` to also build the companion module for the second EXPEED 6.
 
 Feature implementations are in `extensions/plugins/`. The module SDK, shared interfaces, and linker script are in `extensions/sdk/`. The loader source is in `host/`. [Build manifest](extensions/build_modules.py)
 
-Host `1.70-r4` accepts up to **4 MiB per `Z72APP.BIN` file** and **12 MiB for the image plus BSS**.
+The first command builds the two feature images. The second generates both card entry points and writes the four BIN files, resources, and checksums to the standard card package directory. [Package layout](docs/card-installation.md#english)
 
 ### Host firmware
 
@@ -242,4 +250,4 @@ Both scripts extract the two EXPEED 6 firmware members from the original package
 
 ## License
 
-[MIT](LICENSE) © 2026 JKWTCN. The supplemental menu glyphs for trap focus, silent shutter sound, filtered playback, and the browser gallery carry their own [font license](releases/menu-font-license.txt).
+[MIT](LICENSE) © 2026 JKWTCN. The supplemental menu glyphs for trap focus, silent shutter sound, filtered playback, and the browser gallery carry their own [font license](releases/menu-font-license.txt). The lens table of the advanced pixel-shift merge contains data derived from the Lensfun database under CC BY-SA 3.0; see [NOTICE](NOTICE).

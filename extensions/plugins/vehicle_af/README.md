@@ -4,6 +4,8 @@
 
 [主体 AF SDK](../../sdk/core/subject_af.c)统一持有 0x200、0x203 候选关联槽、原厂显示订阅、帧快照、匹配跟随和推理任务。车辆通过 `z72_feature.subject_af` 接入。已有的候选关联槽覆盖两条照片 AF 路径，切换时由 SDK 的世代编号使旧帧和结果失效。遮挡找回沿用 0x202、0x205。宽区域使用当前原厂 AF 矩形，车辆中心必须位于矩形内。
 
-车辆使用 [Q9 定点模型](../../../docs/vehicle-af.md#离线评估--offline-evaluation) 和鸟类级联的定点卷积内核。`detect.c` 持有车辆解码和权重，`areas.c` 持有入口、默认未选中状态及恢复逻辑。独立区域选择保存在模块加载卡的 `EXTENSIONS/CARAF.CFG`，兼容首版保存的自动区域。C1/C2 的主体和 f2 绑定分别沿用 `WIDEAF.CFG` 和 `AFAREA.CFG`，原有主体值和绑定值可以直接读取。
+v0.45.0 使用全幅 S4 模型，在 P3 和 P4 两个尺度上检测车辆。[模型与实机计时](../../../docs/vehicle-af.md#v0450)
+
+[车辆推理](detect.c)调用[双尺度模型](vehicle_model.h)解码候选框，并按 Q9 门限筛选结果。模型复用[鸟类两阶段模型的定点卷积](../bird_af/bird_twostage_conv.h)。权重由 `vehicle_weights.h` 提供，`areas.c` 持有入口、默认未选中状态及恢复逻辑。独立区域选择保存在模块加载卡的 `EXTENSIONS/CARAF.CFG`，兼容首版保存的自动区域。C1/C2 的主体和 f2 绑定分别沿用 `WIDEAF.CFG` 和 `AFAREA.CFG`，原有主体值和绑定值可以直接读取。
 
 [照片 i 菜单](../../sdk/menu/photo_af_i.c)沿用外接识别的修复。五列网格可显示四行，页脚放在最后一个选项之后。绘制与刷新在原厂切换 LCD 或 EVF 目标后检查活动页面，再创建图标和选中框。

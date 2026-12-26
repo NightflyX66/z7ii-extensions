@@ -4,7 +4,7 @@
 
 #include "subject_af.h"
 
-enum { PET_AF_OFF = 0u, PET_AF_CAT = 1u, PET_AF_DOG = 2u };
+enum { PET_AF_OFF = 0u, PET_AF_ON = 1u };
 
 z72_u32 pet_af_enabled_epoch(void);
 z72_u32 pet_af_mode(void);

@@ -1,0 +1,1 @@
+The bundled archive contains the unmodified C sources, headers and MIT license from BearSSL 0.6. The upstream release has SHA-256 `6705bba1714961b41a728dfc5debbe348d2966c117649392f8c8139efc83ff14`. The archive contains source files only and is used to build the auxiliary CPU's TLS and Bluetooth session encryption offline. [BearSSL 0.6](https://www.bearssl.org/bearssl-0.6.tar.gz)

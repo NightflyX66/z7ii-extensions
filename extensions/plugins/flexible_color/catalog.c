@@ -4,7 +4,9 @@
 #include "np3_calibration.h"
 #include "card_read.h"
 #include "extension_settings.h"
+#include "host_version.h"
 #include "np3_sd_scan.h"
+#include "slave_peer.h"
 #include "../live_lut/full_master.h"
 #define COLOR_CFG "COLORDEV"
 #define LUT_CFG "LUT3D"
@@ -370,6 +372,18 @@ u32 cloud_scan_catalog(void)
     return 1;
 }
 
+static void cloud_wait_lut_slave(void)
+{
+    if(z72_host_detect()!=Z72_HOST_R5 || z72_slave_peer_image() ||
+       !cloud_collect_files(lut_directory,"lut") || !cloud_file_count)
+        return;
+
+    /* R5 opens Z72SLV.BIN after starting the master. A catalog built before
+     * the slave entry returns would reject every L slot for this boot. */
+    for(u32 attempt=0;attempt<80 && !z72_slave_peer_image();++attempt)
+        FN(0x103dc539u,void,u32)(50);
+}
+
 u32 cloud_scan_profiles(void)
 {
     char drive=extension_settings_module_drive();
@@ -386,6 +400,7 @@ u32 cloud_scan_profiles(void)
     cloud_read_calibration(drive);
     extension_settings_load_record(&color_settings,saved.words,CLOUD_SELECTION_WORDS,cloud_valid_selection);
     extension_settings_load_record(&lut_settings,saved_lut.words,CLOUD_SELECTION_WORDS,cloud_valid_lut_selection);
+    cloud_wait_lut_slave();
     if(saved.item.bytes) {
         char path[sizeof(cloud_directory)+CLOUD_FILENAME-1u];
         z72_style_copy(path,cloud_directory,sizeof(cloud_directory)-1u);

@@ -11855,6 +11855,150 @@
           "samples": 2160
         }
       }
+    },
+    {
+      "np3": "PORTRA-400.NP3",
+      "picture_control": "PORTRA-400",
+      "np3_bytes": 978,
+      "np3_fnv1a": "fe36f796",
+      "np3_sha256": "f69148f0c4f24974679458b57d8d1ba14316cb262bda04e2b0935dce96e55d68",
+      "rgb": [
+        [
+          390,
+          362,
+          285,
+          159,
+          31,
+          -42,
+          -77,
+          -92,
+          -101
+        ],
+        [
+          379,
+          369,
+          324,
+          183,
+          39,
+          -44,
+          -85,
+          -104,
+          -115
+        ],
+        [
+          109,
+          182,
+          202,
+          125,
+          45,
+          -2,
+          -31,
+          -47,
+          -61
+        ]
+      ],
+      "cpxs": [
+        [
+          -80,
+          -73,
+          -108,
+          -93
+        ],
+        [
+          -3,
+          7,
+          18,
+          -1
+        ],
+        [
+          -46,
+          -14,
+          22,
+          5
+        ],
+        [
+          -17,
+          -22,
+          -40,
+          -32
+        ],
+        [
+          -2,
+          10,
+          20,
+          1
+        ],
+        [
+          12,
+          8,
+          9,
+          10
+        ]
+      ],
+      "frame": "DSC_7058",
+      "capture_shutter_count": 18969,
+      "training_samples": 6552,
+      "applied_correction_fraction": 0.7,
+      "heldout_r1_camera": {
+        "mean_deltaE76": 6.094744929562511,
+        "rms_deltaE76": 6.69087672745664,
+        "p95_deltaE76": 10.642149947547386,
+        "max_deltaE76": 15.224774608487936,
+        "samples": 2195
+      },
+      "heldout_estimated_photo": {
+        "mean_deltaE76": 3.578592348551961,
+        "rms_deltaE76": 3.8403015809242835,
+        "p95_deltaE76": 6.146723674272636,
+        "max_deltaE76": 9.618202635439141,
+        "samples": 2195
+      },
+      "heldout_estimated_preview": {
+        "mean_deltaE76": 3.5812630823272062,
+        "rms_deltaE76": 3.840734188814233,
+        "p95_deltaE76": 6.13791512306992,
+        "max_deltaE76": 9.558491318145487,
+        "samples": 2195
+      },
+      "mean_lab_difference_r1": [
+        0.3356874908060216,
+        0.3733073347064979,
+        -4.677726365646319
+      ],
+      "mean_lab_difference_estimated_r2": [
+        0.3605903490143483,
+        -0.18628450070138647,
+        -1.4584240898002523
+      ],
+      "verification": {
+        "frame": "DSC_7059",
+        "capture_shutter_count": 18970,
+        "heldout_camera": {
+          "mean_deltaE76": 3.7699421154183135,
+          "rms_deltaE76": 4.060984149866772,
+          "p95_deltaE76": 6.42975606674976,
+          "max_deltaE76": 8.96225786040395,
+          "samples": 2090
+        },
+        "all_flat_camera": {
+          "mean_deltaE76": 3.7946503161434646,
+          "rms_deltaE76": 4.08324425261933,
+          "p95_deltaE76": 6.43767183934377,
+          "max_deltaE76": 9.504800655142665,
+          "samples": 8432
+        },
+        "mean_lab_difference": [
+          -0.5518838972311891,
+          -0.3108949351155548,
+          -1.7546551578179492
+        ],
+        "median_lab_difference": [
+          -0.81446680157201,
+          -0.18916455997974846,
+          -1.7603304430843556
+        ],
+        "nx_studio_reference_pixel_sha256": "6bb85c64539a6e2da1f1dbde2395a0e6b7ecb1a072c2bf74e6a9fbcb006929c2"
+      }
     }
   ]
 }

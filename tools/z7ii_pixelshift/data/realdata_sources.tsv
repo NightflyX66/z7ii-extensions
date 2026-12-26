@@ -1,0 +1,12 @@
+# Public pixel-shift raw files used by scripts/realdata_regression.sh (downloaded on demand,
+# never stored in the repository). Source: raw.pixls.us, licence CC0 1.0 for every file
+# (https://creativecommons.org/publicdomain/zero/1.0/), checked on the site's repository list.
+# URL: https://raw.pixls.us/getfile.php/<id>/nice/<any name>
+# file	id	sha256	bytes	camera	content
+DSC03791.ARW	3251	eaedff10f11b7bdd7908db40d8e1f541bd29a89369b897f181b87c29d549f0a4	85513216	Sony ILCE-7RM3	14-bit uncompressed, PixelShift 1/4
+DSC03792.ARW	3252	377f8e20efb62d402eb041e1867799d7cbe590812fb36a66b8d598cb41086b1f	85513216	Sony ILCE-7RM3	14-bit uncompressed, PixelShift 2/4
+DSC03793.ARW	3253	bf190e4d93b2a42f0f3c29edb4d12def41e42bd947575677ede52b4869d6a84e	85513216	Sony ILCE-7RM3	14-bit uncompressed, PixelShift 3/4
+DSC03794.ARW	3254	86eba63afd75a462ff8bfcc2df41cc8296de8e8f6c24c3c9404f789a92f28c6b	85513216	Sony ILCE-7RM3	14-bit uncompressed, PixelShift 4/4
+IMGP9855.PEF	5833	dbcbd2848c0635c3bc035034b9860ef72c1de855b78e03749c65fd31e77e227e	121040554	Pentax K-3 Mark III	14-bit, Pixel Shift with motion correction (4 shots in one PEF)
+IMGP9856.PEF	5834	babd6c58e5a95f0ae8396a908106a75b5d014bf0e9cb1cd315fd12fb8905815c	121355115	Pentax K-3 Mark III	14-bit, Pixel Shift without motion correction (4 shots in one PEF)
+IMGP8552.PEF	2471	aea857a6bd9f2cdf02b3370b0a597f89dd31f567af84b7bc0a770f547d0a0d85	175828391	Pentax K-1	14-bit, Pixel shift (4 shots in one PEF; frames drift by several px)

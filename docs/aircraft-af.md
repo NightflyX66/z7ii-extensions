@@ -1,24 +1,38 @@
 # 飞机 AF / Aircraft AF
 
-在照片 AF-S 或 AF-C 下，选择「照片拍摄菜单 → [AF 主体识别选项](af-detection.md) → 飞机」，再在「AF 区域模式」中选择自动区域 AF 或宽区域 AF（L、C1 或 C2）。可用 i 菜单、指令拨盘或 f2 快捷键切换区域。宽区域 AF 要求识别目标的中心位于当前区域内。
+在照片 AF-S 或 AF-C 下，从 **照片拍摄菜单 → AF 区域模式** 或 **i 菜单 → AF 区域模式** 选择「自动区域 AF（飞机）」或「宽区域 AF（飞机）」。宽区域 AF 要求识别目标的中心位于当前区域内。需要自定义区域大小时，在「照片拍摄菜单 → 自定义宽区域 AF → C1／C2 → 主体识别」中选择「飞机」。这些区域也可通过指令拨盘和 f2 AF 区域快捷键调用。
 
-取景时黄色框标出模型检测到的飞机。半按快门或按 AF-ON 时，相机使用飞机中心附近的候选对焦。主体选项保存在 `AFDETECT.CFG`。首次运行时可从旧的 `AIRDEV.CFG` 恢复选择。
+取景时黄色框标出模型检测到的飞机。半按快门或按 AF-ON 时，相机使用飞机中心附近的候选对焦。独立区域选择保存在加载模块的卡上的 `EXTENSIONS/AIRDEV.CFG`。
 
 使用副 E6 推理的条件及操作见[双 EXPEED 6 安装与构建](bird-af.md#v0320-双-expeed-6--dual-expeed-6)。
 
 ## English
 
-In photo AF-S or AF-C, choose **Photo Shooting Menu → [AF Detection options](af-detection.md#english) → Airplanes**. Select **Auto-area AF** or **Wide-area AF (L, C1 or C2)** under **AF-area mode**. Use the i menu, a command dial or an f2 shortcut to change areas. In wide-area modes the candidate center must fall inside the selected rectangle.
+In photo AF-S or AF-C, choose **Auto-area AF (aircraft)** or **Wide-area AF (aircraft)** from **Photo Shooting Menu → AF-area mode** or the **i** menu. Wide-area AF uses candidates whose centers are inside the selected area. For a resizable search area, set **Photo Shooting Menu → Custom wide-area AF → C1/C2 → Subject detection** to **Aircraft**. The aircraft modes also support command-dial selection and f2 AF-area shortcuts.
 
-The yellow box shows the aircraft detected in live view. Half-press the shutter-release button or press AF-ON to focus near its center. The shared subject is saved in `AFDETECT.CFG`. The module can import a matching legacy selection from `AIRDEV.CFG`.
+The yellow box shows the aircraft detected in live view. Half-press the shutter-release button or press AF-ON to focus near its center. The dedicated AF area selection is stored in `EXTENSIONS/AIRDEV.CFG` on the module card.
 
 To run detection on the second processor, see [dual EXPEED 6 setup and build instructions](bird-af.md#v0320-双-expeed-6--dual-expeed-6).
+
+## v0.45.0
+
+飞机 AF 使用全幅 S4 双尺度模型。每帧输入为 384×256 灰度图。模型在 P3（48×32）和 P4（24×16）两张网格上查找目标，将 P4 分数加上偏移量后，在所选 AF 区域内选出最高分候选。随附权重的 Q9 偏移量为 +179，检出门限为 −98。 [PR #63](https://github.com/JKWTCN/z7ii-extensions/pull/63)
+
+Aircraft AF uses a full-frame S4 model with two detection grids, P3 (48×32) and P4 (24×16). For each 384×256 grayscale frame, the model adjusts the P4 score before selecting the highest-scoring candidate in the AF area. The bundled weights use a Q9 offset of +179 and a detection threshold of −98.
+
+Z 7 II 实机验证通过（`1.70-r5`，副核独立区 15 MiB）。下表取自同一次开机的最后一份 `[aircraft_af_perf]` 累计记录。所有完成的请求均有副核计时，另有 1 次取消，未出现超时或主核回退。
+
+Verified on a Z 7 II running `1.70-r5` with a 15 MiB secondary memory window. The final cumulative `[aircraft_af_perf]` snapshot includes timing for every completed request. One additional request was cancelled. There were no timeouts or local fallbacks.
+
+| 完成请求 / Completed | 副核推理均值 / Mean inference | 副核推理峰值 / Peak inference | 往返均值 / Mean round trip | 往返峰值 / Peak round trip |
+| ---: | ---: | ---: | ---: | ---: |
+| 899 | 42.25 ms | 42.40 ms | 50.57 ms | 100.40 ms |
 
 ## 训练 / Training
 
 从公开数据集训练和评估候选模型。 Train and evaluate candidates using public datasets. [训练指南 / Training guide](af-model-training.md)
 
-## 离线评估 / Offline evaluation
+## v0.30.0 离线评估 / Offline evaluation
 
 v0.30.0 使用 384×256 灰度输入、8 像素输出步长和 Q9 定点分数门槛 −495。验证集用于校准门槛，测试集用于留出评估。每帧评估最高分候选。框召回和中心命中率均以正例帧为分母，要求分数达门槛，并分别满足 IoU ≥ 0.50 或候选中心落在标注框内。误报率以无飞机帧为分母。AP50 根据候选分数排序计算。以下数字衡量单帧模型识别，实机追焦与合焦另行验收。
 

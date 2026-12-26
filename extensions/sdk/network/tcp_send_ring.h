@@ -9,7 +9,7 @@ enum {
 };
 #include "tcp_send_buffer.h"
 
-struct tcp_send_ring { u32 socket, header, data; };
+struct tcp_send_ring { u32 socket, header, data, capacity; };
 
 static int tcp_ram(u32 address,u32 size)
 {
@@ -41,10 +41,11 @@ static u32 tcp_try_socket(u32 socket)
     return mutex && !CALL(0xb107a12bu,u32,u32,u32,u32)(mutex,0,0) ? mutex : 0;
 }
 
-static int tcp_attach_send_ring(struct tcp_send_ring *owner,int fd,u32 data)
+static inline int tcp_attach_send_ring_sized(struct tcp_send_ring *owner,int fd,u32 data,u32 bytes)
 {
-    if (owner->socket || fd<1 || fd>31 ||
-        data<TCP_SHARED_RAM_MIN || data>TCP_SHARED_RAM_END-TCP_LARGE_SEND_BYTES || (data&63u))
+    if (owner->socket || fd<1 || fd>31 || bytes<TCP_INITIAL_SEND_BYTES ||
+        bytes>TCP_LARGE_SEND_BYTES || data<TCP_SHARED_RAM_MIN ||
+        data>TCP_SHARED_RAM_END-bytes || (data&63u))
         return 0;
     u32 manager=tcp_try_manager();
     if (!manager) return 0;
@@ -61,16 +62,22 @@ static int tcp_attach_send_ring(struct tcp_send_ring *owner,int fd,u32 data)
             tcp_ram(header,20) && ring[2]==TCP_INITIAL_SEND_BYTES && !ring[3] && ring[4]==header+20u) {
             ring[0]=ring[1]=0;
             ring[4]=data;
-            ring[2]=*capacity=TCP_LARGE_SEND_BYTES;
+            ring[2]=*capacity=bytes;
             owner->socket=socket;
             owner->header=header;
             owner->data=data;
+            owner->capacity=bytes;
             attached=1;
         }
         CALL(0xb107a211u,void,u32)(lock);
     }
     CALL(0xb107a211u,void,u32)(manager);
     return attached;
+}
+
+static inline int tcp_attach_send_ring(struct tcp_send_ring *owner,int fd,u32 data)
+{
+    return tcp_attach_send_ring_sized(owner,fd,data,TCP_LARGE_SEND_BYTES);
 }
 
 static void tcp_reclaim_send_ring(struct tcp_send_ring *owner)
@@ -91,7 +98,7 @@ static void tcp_reclaim_send_ring(struct tcp_send_ring *owner)
             u32 header=*(const volatile u32 *)(socket+TCP_RING_OFFSET);
             volatile u32 *ring=(volatile u32 *)header;
             if (header!=owner->header || ring[4]!=owner->data) reclaimed=1;
-            else if (!ring[3] && ring[2]==TCP_LARGE_SEND_BYTES) {
+            else if (!ring[3] && ring[2]==owner->capacity) {
                 ring[0]=ring[1]=0;
                 ring[4]=header+20u;
                 ring[2]=TCP_INITIAL_SEND_BYTES;
